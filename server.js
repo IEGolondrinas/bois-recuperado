@@ -9,10 +9,10 @@ const app = express();
 const PORT = 3000;
 const HOST = '0.0.0.0';
 
-app.use('/experiments', express.static(path.join(__dirname, 'experiments')));
+app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 app.listen(PORT, HOST, () => {

@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bois Recuperado — Build91</title>
+  <meta name="description" content="Explorador 3D de terreno BoisCounty y laboratorio de mapas Build91 en Three.js.">
+  <meta property="og:title" content="Bois Recuperado — Build91">
+  <meta property="og:description" content="Explorador 3D de terreno BoisCounty y laboratorio de mapas Build91 en Three.js.">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.172.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.172.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #7db4d4;
+      color: #edf4fa;
+      font: 13px/1.45 system-ui, -apple-system, Segoe UI, sans-serif;
+      user-select: none;
+    }
+    #view {
+      position: fixed;
+      inset: 0;
+    }
+    #hud-top {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 13px;
+      background: rgba(11, 19, 30, 0.86);
+      border: 1px solid rgba(116, 152, 184, 0.36);
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+      z-index: 10;
+    }
+    #hud-top .title {
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: #ffffff;
+    }
+    #hud-top .sep {
+      width: 1px;
+      height: 14px;
+      background: rgba(154, 182, 206, 0.28);
+    }
+    #coords {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: #b7d4ea;
+    }
+    #mode-badge {
+      font-size: 11px;
+      font-weight: 600;
+      color: #9ed4ff;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(30, 88, 134, 0.45);
+      border: 1px solid rgba(102, 178, 238, 0.35);
+    }
+    #dock-wrap {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(1060px, calc(100vw - 24px));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 10;
+      transition: transform 0.24s ease;
+    }
+    #dock-wrap.collapsed {
+      transform: translate(-50%, calc(100% - 26px));
+    }
+    #dock-toggle {
+      background: rgba(11, 19, 30, 0.92);
+      color: #d6e6f2;
+      border: 1px solid rgba(116, 152, 184, 0.4);
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      padding: 4px 14px;
+      font-size: 11px;
+      cursor: pointer;
+      letter-spacing: 0.3px;
+    }
+    #dock {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(11, 19, 30, 0.90);
+      border: 1px solid rgba(116, 152, 184, 0.4);
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+    }
+    .dock-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    #poi-list {
+      gap: 5px;
+    }
+    .group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding-right: 9px;
+      border-right: 1px solid rgba(135, 165, 190, 0.22);
+    }
+    .group:last-child {
+      padding-right: 0;
+      border-right: none;
+    }
+    .group-label {
+      font-size: 10px;
+      color: #8ab0cd;
+      text-transform: uppercase;
+      letter-spacing: 0.65px;
+      margin-right: 2px;
+    }
+    button.btn {
+      background: #1a3045;
+      color: #e6eff6;
+      border: 1px solid #355877;
+      border-radius: 7px;
+      padding: 5px 9px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    button.btn:hover:not(:disabled) {
+      background: #244462;
+      border-color: #6ab2e8;
+    }
+    button.btn.active {
+      background: #1c6293;
+      border-color: #6ec3ff;
+      color: #ffffff;
+    }
+    button.btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.poi-btn {
+      font-size: 11px;
+      padding: 4px 8px;
+    }
+    #start {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(7, 14, 22, 0.58);
+      z-index: 20;
+    }
+    #start.hidden {
+      display: none;
+    }
+    #start .card {
+      max-width: 470px;
+      margin: 20px;
+      padding: 24px 26px;
+      text-align: center;
+      background: rgba(13, 23, 36, 0.97);
+      border: 1px solid rgba(118, 158, 192, 0.48);
+      border-radius: 16px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+    }
+    #start h1 {
+      margin: 0 0 6px;
+      font-size: 21px;
+      color: #ffffff;
+    }
+    #start p {
+      margin: 6px 0 12px;
+      color: #c5d7e5;
+      line-height: 1.5;
+    }
+    .keys {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      margin: 8px 0 14px;
+      font-size: 12px;
+      color: #aac2d4;
+    }
+    kbd {
+      background: #203448;
+      border: 1px solid #496984;
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #eff6fc;
+    }
+    .progress-wrap {
+      margin: 12px 0 16px;
+    }
+    .progress-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+    #load-bar-fill {
+      width: 8%;
+      height: 100%;
+      background: #4ab0f5;
+      transition: width 0.25s ease;
+    }
+    #load-status {
+      margin-top: 7px;
+      font-size: 12px;
+      color: #9ec3df;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    #btn-fps {
+      background: #1d6ea7;
+      border-color: #5bb4f2;
+      padding: 9px 18px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    #btn-drag {
+      padding: 9px 16px;
+      font-size: 13px;
+    }
+    @media (max-width: 720px) {
+      #hud-top { top: 10px; left: 10px; right: 10px; justify-content: space-between; gap: 6px; padding: 7px 10px; }
+      #coords { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="view"></div>
+
+  <div id="hud-top">
+    <span class="title">BoisCounty · Build91</span>
+    <span class="sep"></span>
+    <span id="coords">X 0 · Z 36 · Alt 12.0 m</span>
+    <span id="mode-badge">Caminar</span>
+  </div>
+
+  <div id="dock-wrap">
+    <button id="dock-toggle" type="button">Panel (H) ▼</button>
+    <div id="dock">
+      <div class="dock-row">
+        <div class="group">
+          <span class="group-label">Modo</span>
+          <button id="mode-walk" class="btn active" type="button">Caminar</button>
+          <button id="mode-fly" class="btn" type="button">Vuelo (V)</button>
+        </div>
+        <div class="group">
+          <span class="group-label">Luz</span>
+          <button class="btn active" data-light="day" type="button">Día</button>
+          <button class="btn" data-light="sunset" type="button">Atardecer</button>
+          <button class="btn" data-light="dawn" type="button">Amanecer</button>
+          <button class="btn" data-light="overcast" type="button">Nublado</button>
+        </div>
+        <div class="group">
+          <span class="group-label">Capas</span>
+          <button id="layer-struct" class="btn active" type="button">Edificios</button>
+          <button id="layer-trees" class="btn active" type="button">Árboles</button>
+          <button id="layer-water" class="btn active" type="button">Agua</button>
+        </div>
+      </div>
+      <div class="dock-row">
+        <div class="group">
+          <span class="group-label">Zonas</span>
+          <div id="poi-list" class="dock-row"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="start">
+    <div class="card">
+      <h1>BoisCounty — Build91 Remaster</h1>
+      <p>Mapa completo extraído directamente de <code>webgl.data.unityweb</code>: terreno, océano, todos los edificios, puentes, props y 6,982 árboles.</p>
+      <div class="keys">
+        <span><kbd>WASD</kbd> Mover</span>
+        <span><kbd>Shift</kbd> Correr</span>
+        <span><kbd>Espacio</kbd> Saltar / Subir</span>
+        <span><kbd>V</kbd> Vuelo libre</span>
+        <span><kbd>H</kbd> Ocultar panel</span>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-track"><div id="load-bar-fill"></div></div>
+        <div id="load-status">Preparando entorno 3D...</div>
+      </div>
+      <div class="actions">
+        <button id="btn-fps" class="btn" type="button" disabled>Explorar (FPS)</button>
+        <button id="btn-drag" class="btn" type="button" disabled>Modo Arrastrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

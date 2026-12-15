@@ -1,0 +1,910 @@
+{
+  "source": "BoisCounty Build91 (webgl.data.unityweb)",
+  "objectsTotal": 2321,
+  "treesTotal": 6982,
+  "terrain": {
+    "width": 513,
+    "height": 513,
+    "sizeXZ": 1000,
+    "heightScale": 600,
+    "heightDivisor": 32766,
+    "waterLevel": 2.0
+  },
+  "materials": {
+    "2_29": {
+      "name": "Tile_1",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.5,
+      "mainTex": null,
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_5": {
+      "name": "Props_Props_01",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.05,
+      "smoothness": 0.25,
+      "mainTex": null,
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "3_13": {
+      "name": "Gray",
+      "color": [
+        0.7647058963775635,
+        0.7304259538650513,
+        0.6691176891326904,
+        1.0
+      ],
+      "metallic": 0.05,
+      "smoothness": 0.25,
+      "mainTex": null,
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_20": {
+      "name": "House_0",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/House_0.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "3_19": {
+      "name": "Tree",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.05,
+      "smoothness": 0.25,
+      "mainTex": null,
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_14": {
+      "name": "SPW_Urban_Road",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/SPW_Urban_Road.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_18": {
+      "name": "Hazard",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/hazard_0.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_11": {
+      "name": "SPW_Urban_Props_Container_Color02",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": null,
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_33": {
+      "name": "Diffuse_01",
+      "color": [
+        0.6274510025978088,
+        0.6274510025978088,
+        0.6274510025978088,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.2939999997615814,
+      "mainTex": "textures/Diffuse_01.png",
+      "bumpMap": "textures/Diffuse_01_Normal.png",
+      "metalMap": "textures/Diffuse_01_Metal.png"
+    },
+    "2_19": {
+      "name": "Heli_1",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/Heli.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_21": {
+      "name": "House_1",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/house_1.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_10": {
+      "name": "SPW_Urban_Props_Container_Color01",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": null,
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_26": {
+      "name": "Skyscraper_0",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/Spyscraper.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_9": {
+      "name": "SPW_Urban_Props",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/SPW_Urban_Props.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "3_12": {
+      "name": "Gold",
+      "color": [
+        0.8676470518112183,
+        0.7374119758605957,
+        0.39554500579833984,
+        1.0
+      ],
+      "metallic": 0.05,
+      "smoothness": 0.25,
+      "mainTex": null,
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_2": {
+      "name": "FenceWood",
+      "color": [
+        1.0,
+        0.818965494632721,
+        0.625,
+        1.0
+      ],
+      "metallic": 0.05,
+      "smoothness": 0.25,
+      "mainTex": null,
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_22": {
+      "name": "House_2",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/house_2.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_16": {
+      "name": "Greenhouse",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/Greenhouse.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_27": {
+      "name": "Tent_0",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/Tent_0.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_12": {
+      "name": "SPW_Urban_Props_Container_Color03",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": null,
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_17": {
+      "name": "Hazard 1",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/hazard_1.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_13": {
+      "name": "SPW_Urban_Road Props_01",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/SPW_Urban_Road_Props_01.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_15": {
+      "name": "Fastfood",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/Fastfood.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "3_35": {
+      "name": "lightmetal",
+      "color": [
+        0.2647058963775635,
+        0.2647058963775635,
+        0.2647058963775635,
+        1.0
+      ],
+      "metallic": 0.05,
+      "smoothness": 0.25,
+      "mainTex": null,
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_28": {
+      "name": "Tent_1",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/Tent_1.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_24": {
+      "name": "Plane",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/plane.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_8": {
+      "name": "SPW_Urban_Bldg_Gas Station_Color01",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/SPW_Urban_Bldg_Gas_Station_Color01.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_25": {
+      "name": "SStore_0",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/SStore_0.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_4": {
+      "name": "Building_Stadium",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.05,
+      "smoothness": 0.25,
+      "mainTex": "textures/Building_Stadium.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_3": {
+      "name": "SPW_Urban_Airport 1",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/SPW_Urban_Airport_1.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_6": {
+      "name": "Props_RoofProps",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.05,
+      "smoothness": 0.25,
+      "mainTex": "textures/Props_RoofProps.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_7": {
+      "name": "Props_TrafficProps",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.05,
+      "smoothness": 0.25,
+      "mainTex": "textures/Props_TrafficProps.png",
+      "bumpMap": null,
+      "metalMap": null
+    },
+    "2_23": {
+      "name": "Pizzeria",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "mainTex": "textures/pizzeria_0.png",
+      "bumpMap": null,
+      "metalMap": null
+    }
+  },
+  "batches": [
+    {
+      "matId": "2_29",
+      "matName": "Tile_1",
+      "objects": 644,
+      "vertices": 2576,
+      "indices": 3864,
+      "posOffset": 0,
+      "nrmOffset": 30912,
+      "uvOffset": 61824,
+      "idxOffset": 82432
+    },
+    {
+      "matId": "2_5",
+      "matName": "Props_Props_01",
+      "objects": 530,
+      "vertices": 110624,
+      "indices": 166104,
+      "posOffset": 97888,
+      "nrmOffset": 1425376,
+      "uvOffset": 2752864,
+      "idxOffset": 3637856
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "objects": 546,
+      "vertices": 14320,
+      "indices": 22152,
+      "posOffset": 4302272,
+      "nrmOffset": 4474112,
+      "uvOffset": 4645952,
+      "idxOffset": 4760512
+    },
+    {
+      "matId": "2_20",
+      "matName": "House_0",
+      "objects": 50,
+      "vertices": 56230,
+      "indices": 125763,
+      "posOffset": 4849120,
+      "nrmOffset": 5523880,
+      "uvOffset": 6198640,
+      "idxOffset": 6648480
+    },
+    {
+      "matId": "3_19",
+      "matName": "Tree",
+      "objects": 96,
+      "vertices": 2880,
+      "indices": 4356,
+      "posOffset": 7151532,
+      "nrmOffset": 7186092,
+      "uvOffset": 7220652,
+      "idxOffset": 7243692
+    },
+    {
+      "matId": "2_14",
+      "matName": "SPW_Urban_Road",
+      "objects": 15,
+      "vertices": 9140,
+      "indices": 15540,
+      "posOffset": 7261116,
+      "nrmOffset": 7370796,
+      "uvOffset": 7480476,
+      "idxOffset": 7553596
+    },
+    {
+      "matId": "2_18",
+      "matName": "Hazard",
+      "objects": 6,
+      "vertices": 10488,
+      "indices": 23472,
+      "posOffset": 7615756,
+      "nrmOffset": 7741612,
+      "uvOffset": 7867468,
+      "idxOffset": 7951372
+    },
+    {
+      "matId": "2_11",
+      "matName": "SPW_Urban_Props_Container_Color02",
+      "objects": 5,
+      "vertices": 120,
+      "indices": 180,
+      "posOffset": 8045260,
+      "nrmOffset": 8046700,
+      "uvOffset": 8048140,
+      "idxOffset": 8049100
+    },
+    {
+      "matId": "2_33",
+      "matName": "Diffuse_01",
+      "objects": 188,
+      "vertices": 14876,
+      "indices": 26394,
+      "posOffset": 8049820,
+      "nrmOffset": 8228332,
+      "uvOffset": 8406844,
+      "idxOffset": 8525852
+    },
+    {
+      "matId": "2_19",
+      "matName": "Heli_1",
+      "objects": 8,
+      "vertices": 9122,
+      "indices": 18516,
+      "posOffset": 8631428,
+      "nrmOffset": 8740892,
+      "uvOffset": 8850356,
+      "idxOffset": 8923332
+    },
+    {
+      "matId": "2_21",
+      "matName": "House_1",
+      "objects": 22,
+      "vertices": 10240,
+      "indices": 22764,
+      "posOffset": 8997396,
+      "nrmOffset": 9120276,
+      "uvOffset": 9243156,
+      "idxOffset": 9325076
+    },
+    {
+      "matId": "2_10",
+      "matName": "SPW_Urban_Props_Container_Color01",
+      "objects": 6,
+      "vertices": 144,
+      "indices": 216,
+      "posOffset": 9416132,
+      "nrmOffset": 9417860,
+      "uvOffset": 9419588,
+      "idxOffset": 9420740
+    },
+    {
+      "matId": "2_26",
+      "matName": "Skyscraper_0",
+      "objects": 47,
+      "vertices": 75667,
+      "indices": 152592,
+      "posOffset": 9421604,
+      "nrmOffset": 10329608,
+      "uvOffset": 11237612,
+      "idxOffset": 11842948
+    },
+    {
+      "matId": "2_9",
+      "matName": "SPW_Urban_Props",
+      "objects": 33,
+      "vertices": 16792,
+      "indices": 26070,
+      "posOffset": 12453316,
+      "nrmOffset": 12654820,
+      "uvOffset": 12856324,
+      "idxOffset": 12990660
+    },
+    {
+      "matId": "3_12",
+      "matName": "Gold",
+      "objects": 33,
+      "vertices": 1386,
+      "indices": 3564,
+      "posOffset": 13094940,
+      "nrmOffset": 13111572,
+      "uvOffset": 13128204,
+      "idxOffset": 13139292
+    },
+    {
+      "matId": "2_2",
+      "matName": "FenceWood",
+      "objects": 20,
+      "vertices": 480,
+      "indices": 720,
+      "posOffset": 13153548,
+      "nrmOffset": 13159308,
+      "uvOffset": 13165068,
+      "idxOffset": 13168908
+    },
+    {
+      "matId": "2_22",
+      "matName": "House_2",
+      "objects": 12,
+      "vertices": 5476,
+      "indices": 13080,
+      "posOffset": 13171788,
+      "nrmOffset": 13237500,
+      "uvOffset": 13303212,
+      "idxOffset": 13347020
+    },
+    {
+      "matId": "2_16",
+      "matName": "Greenhouse",
+      "objects": 6,
+      "vertices": 5958,
+      "indices": 18000,
+      "posOffset": 13399340,
+      "nrmOffset": 13470836,
+      "uvOffset": 13542332,
+      "idxOffset": 13589996
+    },
+    {
+      "matId": "2_27",
+      "matName": "Tent_0",
+      "objects": 2,
+      "vertices": 1162,
+      "indices": 2904,
+      "posOffset": 13661996,
+      "nrmOffset": 13675940,
+      "uvOffset": 13689884,
+      "idxOffset": 13699180
+    },
+    {
+      "matId": "2_12",
+      "matName": "SPW_Urban_Props_Container_Color03",
+      "objects": 8,
+      "vertices": 192,
+      "indices": 288,
+      "posOffset": 13710796,
+      "nrmOffset": 13713100,
+      "uvOffset": 13715404,
+      "idxOffset": 13716940
+    },
+    {
+      "matId": "2_17",
+      "matName": "Hazard 1",
+      "objects": 14,
+      "vertices": 37422,
+      "indices": 86184,
+      "posOffset": 13718092,
+      "nrmOffset": 14167156,
+      "uvOffset": 14616220,
+      "idxOffset": 14915596
+    },
+    {
+      "matId": "2_13",
+      "matName": "SPW_Urban_Road Props_01",
+      "objects": 3,
+      "vertices": 480,
+      "indices": 792,
+      "posOffset": 15260332,
+      "nrmOffset": 15266092,
+      "uvOffset": 15271852,
+      "idxOffset": 15275692
+    },
+    {
+      "matId": "2_15",
+      "matName": "Fastfood",
+      "objects": 3,
+      "vertices": 6517,
+      "indices": 13044,
+      "posOffset": 15278860,
+      "nrmOffset": 15357064,
+      "uvOffset": 15435268,
+      "idxOffset": 15487404
+    },
+    {
+      "matId": "3_35",
+      "matName": "lightmetal",
+      "objects": 4,
+      "vertices": 96,
+      "indices": 144,
+      "posOffset": 15539580,
+      "nrmOffset": 15540732,
+      "uvOffset": 15541884,
+      "idxOffset": 15542652
+    },
+    {
+      "matId": "2_28",
+      "matName": "Tent_1",
+      "objects": 3,
+      "vertices": 1755,
+      "indices": 4356,
+      "posOffset": 15543228,
+      "nrmOffset": 15564288,
+      "uvOffset": 15585348,
+      "idxOffset": 15599388
+    },
+    {
+      "matId": "2_24",
+      "matName": "Plane",
+      "objects": 6,
+      "vertices": 22934,
+      "indices": 53418,
+      "posOffset": 15616812,
+      "nrmOffset": 15892020,
+      "uvOffset": 16167228,
+      "idxOffset": 16350700
+    },
+    {
+      "matId": "2_8",
+      "matName": "SPW_Urban_Bldg_Gas Station_Color01",
+      "objects": 2,
+      "vertices": 3996,
+      "indices": 6312,
+      "posOffset": 16564372,
+      "nrmOffset": 16612324,
+      "uvOffset": 16660276,
+      "idxOffset": 16692244
+    },
+    {
+      "matId": "2_25",
+      "matName": "SStore_0",
+      "objects": 1,
+      "vertices": 3692,
+      "indices": 7149,
+      "posOffset": 16717492,
+      "nrmOffset": 16761796,
+      "uvOffset": 16806100,
+      "idxOffset": 16835636
+    },
+    {
+      "matId": "2_4",
+      "matName": "Building_Stadium",
+      "objects": 1,
+      "vertices": 12521,
+      "indices": 20004,
+      "posOffset": 16864232,
+      "nrmOffset": 17014484,
+      "uvOffset": 17164736,
+      "idxOffset": 17264904
+    },
+    {
+      "matId": "2_3",
+      "matName": "SPW_Urban_Airport 1",
+      "objects": 3,
+      "vertices": 1191,
+      "indices": 2052,
+      "posOffset": 17344920,
+      "nrmOffset": 17359212,
+      "uvOffset": 17373504,
+      "idxOffset": 17383032
+    },
+    {
+      "matId": "2_6",
+      "matName": "Props_RoofProps",
+      "objects": 1,
+      "vertices": 612,
+      "indices": 894,
+      "posOffset": 17391240,
+      "nrmOffset": 17398584,
+      "uvOffset": 17405928,
+      "idxOffset": 17410824
+    },
+    {
+      "matId": "2_7",
+      "matName": "Props_TrafficProps",
+      "objects": 2,
+      "vertices": 120,
+      "indices": 192,
+      "posOffset": 17414400,
+      "nrmOffset": 17415840,
+      "uvOffset": 17417280,
+      "idxOffset": 17418240
+    },
+    {
+      "matId": "2_23",
+      "matName": "Pizzeria",
+      "objects": 1,
+      "vertices": 2653,
+      "indices": 4998,
+      "posOffset": 17419008,
+      "nrmOffset": 17450844,
+      "uvOffset": 17482680,
+      "idxOffset": 17503904
+    }
+  ],
+  "pois": [
+    {
+      "label": "Big City",
+      "x": 0.0,
+      "y": 0.0,
+      "z": -0.0
+    },
+    {
+      "label": "Stadium",
+      "x": -136.5,
+      "y": 3.0,
+      "z": -93.3
+    },
+    {
+      "label": "Military Base",
+      "x": -374.0,
+      "y": 0.0,
+      "z": -250.0
+    },
+    {
+      "label": "Airport Hangars",
+      "x": -383.65,
+      "y": 9.8,
+      "z": -410.02
+    },
+    {
+      "label": "Gas Station",
+      "x": 250.0,
+      "y": 0.0,
+      "z": -0.0
+    },
+    {
+      "label": "Shopping Center",
+      "x": 250.0,
+      "y": 0.0,
+      "z": 375.0
+    },
+    {
+      "label": "Small Town",
+      "x": -375.0,
+      "y": 0.0,
+      "z": 375.0
+    },
+    {
+      "label": "Small Farm",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 375.0
+    },
+    {
+      "label": "Trailers",
+      "x": -375.0,
+      "y": 0.0,
+      "z": -0.0
+    },
+    {
+      "label": "Big Bridge",
+      "x": -299.11,
+      "y": 4.45,
+      "z": 143.88
+    },
+    {
+      "label": "Mountains & Tower",
+      "x": 250.0,
+      "y": 0.0,
+      "z": -250.0
+    }
+  ]
+}
