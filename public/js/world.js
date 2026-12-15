@@ -499,13 +499,15 @@ function applyWorldTriplanarDetail(mat, detailTex, activeUniform, opts = {}) {
         ${
           isWood
             ? `
-            // Crisp world-space timber grain & plank bevels regardless of mesh UV stretch
-            vec3 woodA = sampleTri(vTriPos * vec3(1.0, 2.2, 1.0), vTriNormal, 0.95);
-            vec3 woodB = sampleTri(vTriPos * vec3(0.45, 1.3, 0.45), vTriNormal, 0.35);
-            float rings = 0.5 + 0.5 * sin((vTriPos.y * 16.0 + (vTriPos.x + vTriPos.z) * 14.0) + woodA.r * 5.2);
-            float plankSeam = smoothstep(0.0, 0.07, abs(fract(vTriPos.y * 2.8) - 0.5));
-            float woodTone = mix(0.70, 1.24, woodA.r * 0.55 + rings * 0.30 + woodB.g * 0.15);
-            diffuseColor.rgb *= woodTone * mix(0.76, 1.0, plankSeam);`
+            if (uTriActive > -0.5) {
+              // Crisp world-space timber grain & plank bevels regardless of mesh UV stretch
+              vec3 woodA = sampleTri(vTriPos * vec3(1.0, 2.2, 1.0), vTriNormal, 0.95);
+              vec3 woodB = sampleTri(vTriPos * vec3(0.45, 1.3, 0.45), vTriNormal, 0.35);
+              float rings = 0.5 + 0.5 * sin((vTriPos.y * 16.0 + (vTriPos.x + vTriPos.z) * 14.0) + woodA.r * 5.2);
+              float plankSeam = smoothstep(0.0, 0.07, abs(fract(vTriPos.y * 2.8) - 0.5));
+              float woodTone = mix(0.70, 1.24, woodA.r * 0.55 + rings * 0.30 + woodB.g * 0.15);
+              diffuseColor.rgb *= woodTone * mix(0.76, 1.0, plankSeam);
+            }`
             : isMetalProp
               ? `
               if (uTriActive > 0.5) {
@@ -1561,6 +1563,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
       builtMaterials.set(matId, built);
       worldMaterialRecords.push({
         mat: built,
+        map: built.map || null,
         normalMap: built.normalMap || null,
         roughnessMap: built.roughnessMap || null,
         bumpMap: built.bumpMap || null,
@@ -1710,6 +1713,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
   worldMaterialRecords.push(
     {
       mat: trunkMat,
+      map: trunkMat.map,
       normalMap: trunkMat.normalMap,
       roughnessMap: null,
       bumpMap: null,
@@ -1717,6 +1721,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     },
     {
       mat: canopyMat,
+      map: canopyMat.map,
       normalMap: canopyMat.normalMap,
       roughnessMap: null,
       bumpMap: null,
@@ -2206,7 +2211,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
 
       if (showCanopy) {
         const nextLevel =
-          treeUltraLow && dist > treeLodDist
+          treeUltraLow && (treeLodDist <= 0 || dist > treeLodDist)
             ? 2
             : dist > ultraDist
               ? 2
@@ -2234,7 +2239,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     }
 
     if (grassDensity > 0) {
-      const gMaxDist = grassDensity >= 0.8 ? 230 : 95;
+      const gMaxDist = grassDensity >= 0.8 ? 190 : 95;
       for (let i = 0; i < grassSectors.length; i++) {
         const gs = grassSectors[i];
         const dist = Math.hypot(gs.cx - px, gs.cz - pz) - gs.radius;
@@ -2285,6 +2290,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
   }
 
   let currentPbrMaps = true;
+  let currentPotatoMode = false;
   let currentWorldAniso = maxAniso;
 
   function setQuality(preset) {
@@ -2296,7 +2302,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     treeWindEnabled = preset.treeWind !== false;
     propMaxDist = preset.propMaxDist ?? 780;
     buildingMaxDist = preset.buildingMaxDist ?? 1600;
-    triActiveUniform.value = preset.triplanarDetail === false ? 0.0 : 1.0;
+    const isPotato = Boolean(preset.potatoMode);
+    triActiveUniform.value = isPotato ? -1.0 : preset.triplanarDetail === false ? 0.0 : 1.0;
 
     const targetAniso = Math.max(1, Math.min(maxAniso, preset.anisotropy ?? 4));
     if (targetAniso !== currentWorldAniso) {
@@ -2311,15 +2318,27 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     }
 
     const usePbrMaps = preset.pbrMaps !== false;
-    if (usePbrMaps !== currentPbrMaps) {
+    if (usePbrMaps !== currentPbrMaps || isPotato !== currentPotatoMode) {
       currentPbrMaps = usePbrMaps;
+      currentPotatoMode = isPotato;
+      trunkMat.color.setHex(isPotato ? 0x5c3e26 : 0xffffff);
       for (let i = 0; i < worldMaterialRecords.length; i++) {
         const rec = worldMaterialRecords[i];
-        rec.mat.normalMap = usePbrMaps ? rec.normalMap : null;
-        rec.mat.roughnessMap = usePbrMaps ? rec.roughnessMap : null;
-        rec.mat.bumpMap = usePbrMaps ? rec.bumpMap : null;
-        rec.mat.envMapIntensity = usePbrMaps ? rec.envMapIntensity : 0.0;
-        rec.mat.needsUpdate = true;
+        const m = rec.mat;
+        m.normalMap = usePbrMaps ? rec.normalMap : null;
+        m.roughnessMap = usePbrMaps ? rec.roughnessMap : null;
+        m.bumpMap = usePbrMaps ? rec.bumpMap : null;
+        m.envMapIntensity = usePbrMaps ? rec.envMapIntensity : 0.0;
+        const stripAlbedo =
+          isPotato &&
+          (m === canopyMat ||
+            m === trunkMat ||
+            m.name === 'Tree' ||
+            m.name === 'FenceWood' ||
+            m.name === 'Props_Props_01' ||
+            m.name === 'SPW_Urban_Road');
+        m.map = stripAlbedo ? null : rec.map;
+        m.needsUpdate = true;
       }
     }
 

@@ -423,27 +423,12 @@ export function createNightLights(scene, streetlamps = []) {
   if (halosMesh.instanceColor) halosMesh.instanceColor.needsUpdate = true;
   if (haloAnchors.length > 0) nightGroup.add(halosMesh);
 
-  // Dynamic pool: 2 nearest shadow-casting downward SpotLights + 6 fast PointLights
-  const SHADOW_SLOTS = 2;
+  // Dynamic pool: 8 consistent 360-degree PointLights for the nearest active fixtures
+  // (avoids SpotLight self-occlusion & stale-shadow blackouts when approaching lamps)
   const POOL_SIZE = 8;
-  const shadowSpots = [];
   const lightPool = [];
 
-  for (let i = 0; i < SHADOW_SLOTS; i++) {
-    const sp = new THREE.SpotLight(0xffc670, 0, 48, Math.PI * 0.44, 0.72, 1.45);
-    sp.castShadow = false;
-    sp.shadow.mapSize.set(512, 512);
-    sp.shadow.camera.near = 0.8;
-    sp.shadow.camera.far = 48;
-    sp.shadow.bias = -0.0006;
-    sp.shadow.normalBias = 0.03;
-    nightGroup.add(sp);
-    nightGroup.add(sp.target);
-    shadowSpots.push(sp);
-    lightPool.push(sp);
-  }
-
-  for (let i = SHADOW_SLOTS; i < POOL_SIZE; i++) {
+  for (let i = 0; i < POOL_SIZE; i++) {
     const pl = new THREE.PointLight(0xffc670, 0, 46, 1.45);
     pl.castShadow = false;
     nightGroup.add(pl);
@@ -452,7 +437,6 @@ export function createNightLights(scene, streetlamps = []) {
 
   const nearestIdx = new Int32Array(POOL_SIZE);
   const nearestDistSq = new Float64Array(POOL_SIZE);
-  let allowShadows = true;
 
   function updateNightLights(elapsed, playerPos, nightFactor) {
     const active = nightFactor > 0.02;
@@ -465,7 +449,6 @@ export function createNightLights(scene, streetlamps = []) {
     if (!active) {
       for (let i = 0; i < POOL_SIZE; i++) {
         lightPool[i].intensity = 0;
-        if (i < SHADOW_SLOTS) shadowSpots[i].castShadow = false;
       }
       return;
     }
@@ -476,12 +459,14 @@ export function createNightLights(scene, streetlamps = []) {
     }
 
     const px = playerPos.x;
+    const py = playerPos.y;
     const pz = playerPos.z;
     for (let i = 0; i < lightAnchors.length; i++) {
       const a = lightAnchors[i];
       const dx = a.x - px;
+      const dy = a.y - py;
       const dz = a.z - pz;
-      const d2 = dx * dx + dz * dz;
+      const d2 = dx * dx + dy * dy * 0.35 + dz * dz;
       if (d2 >= nearestDistSq[POOL_SIZE - 1]) continue;
 
       let pos = POOL_SIZE - 1;
@@ -499,27 +484,15 @@ export function createNightLights(scene, streetlamps = []) {
       const lgt = lightPool[i];
       if (idx < 0) {
         lgt.intensity = 0;
-        if (i < SHADOW_SLOTS) shadowSpots[i].castShadow = false;
         continue;
       }
       const a = lightAnchors[idx];
-      const fade = 1.0 - THREE.MathUtils.smoothstep(Math.sqrt(nearestDistSq[i]), 70, 145);
+      const fade = 1.0 - THREE.MathUtils.smoothstep(Math.sqrt(nearestDistSq[i]), 85, 165);
       const pulseMul = a.pulse ? 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(elapsed * 3.8), 2) : 1.0;
       lgt.position.set(a.x, a.y, a.z);
       lgt.color.setHex(a.color);
       lgt.distance = a.distance;
       lgt.intensity = a.intensity * nightFactor * fade * pulseMul;
-
-      if (i < SHADOW_SLOTS) {
-        const sp = shadowSpots[i];
-        sp.target.position.set(a.x, a.y - 12, a.z);
-        sp.target.updateMatrixWorld();
-        if (sp.shadow.camera.far !== a.distance) {
-          sp.shadow.camera.far = a.distance;
-          sp.shadow.camera.updateProjectionMatrix();
-        }
-        sp.castShadow = allowShadows && lgt.intensity > 0.5 && !a.pulse;
-      }
     }
   }
 
@@ -527,11 +500,6 @@ export function createNightLights(scene, streetlamps = []) {
     nightGroup,
     lampCount,
     updateNightLights,
-    setAllowShadows: (enabled) => {
-      allowShadows = Boolean(enabled);
-      if (!allowShadows) {
-        for (let i = 0; i < SHADOW_SLOTS; i++) shadowSpots[i].castShadow = false;
-      }
-    },
+    setAllowShadows: () => {},
   };
 }

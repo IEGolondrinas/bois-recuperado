@@ -367,62 +367,76 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
         float splatSum = splat.r + splat.g + splat.b + 0.0001;
         splat /= splatSum;
 
-        // World-space multi-scale detail + non-repeating procedural FBM (zero grid tiling)
-        vec3 dNear = texture2D(uDetailTex, vTerrainWorldPos.xz * (uTerrainQuality > 0.5 ? 0.24 : 0.11)).rgb;
-        vec3 dMid = uTerrainQuality > 0.5 ? texture2D(uDetailTex, vTerrainWorldPos.xz * 0.052).rgb : vec3(0.5);
-        vec3 dFar = uTerrainQuality > 1.5 ? texture2D(uDetailTex, vTerrainWorldPos.xz * 0.012).rgb : dMid;
+        float tMicroH = 0.5;
+        float tRoadAlpha = 0.0;
+        if (uTerrainQuality < -0.5) {
+          // Modo Hielo: flat untextured low-poly PS1 colors with zero detail/noise cost
+          vec3 flatGrass = vec3(0.14, 0.31, 0.07);
+          vec3 flatDirt = vec3(0.28, 0.21, 0.13);
+          vec3 flatGround = vec3(0.21, 0.19, 0.12);
+          vec3 flatCol = flatDirt * splat.r + flatGround * splat.g + flatGrass * splat.b;
+          float flatShore = 1.0 - smoothstep(2.0, 3.1, vTerrainWorldPos.y);
+          flatCol = mix(flatCol, vec3(0.45, 0.39, 0.28), flatShore);
+          float flatRoad = step(0.38, roadMask);
+          diffuseColor.rgb *= mix(flatCol, vec3(0.14, 0.145, 0.155), flatRoad);
+        } else {
+          // World-space multi-scale detail + non-repeating procedural FBM (zero grid tiling)
+          vec3 dNear = texture2D(uDetailTex, vTerrainWorldPos.xz * (uTerrainQuality > 0.5 ? 0.24 : 0.11)).rgb;
+          vec3 dMid = uTerrainQuality > 0.5 ? texture2D(uDetailTex, vTerrainWorldPos.xz * 0.052).rgb : vec3(0.5);
+          vec3 dFar = uTerrainQuality > 1.5 ? texture2D(uDetailTex, vTerrainWorldPos.xz * 0.012).rgb : dMid;
 
-        float macroPatch = uTerrainQuality > 0.5 ? tFbm(vTerrainWorldPos.xz * 0.038) : 0.5;
-        float mesoPatch = uTerrainQuality > 0.5 ? tFbm(vTerrainWorldPos.xz * 0.28 + 11.3) : 0.5;
-        float edgeBreak = uTerrainQuality > 0.5 ? (mesoPatch - 0.5) * 0.14 : 0.0;
+          float macroPatch = uTerrainQuality > 0.5 ? tFbm(vTerrainWorldPos.xz * 0.038) : 0.5;
+          float mesoPatch = uTerrainQuality > 0.5 ? tFbm(vTerrainWorldPos.xz * 0.28 + 11.3) : 0.5;
+          float edgeBreak = uTerrainQuality > 0.5 ? (mesoPatch - 0.5) * 0.14 : 0.0;
 
-        vec3 dirtCol = mix(vec3(0.28, 0.20, 0.12), vec3(0.42, 0.31, 0.19), macroPatch * 0.65 + dMid.b * 0.35) * (0.76 + 0.48 * dNear.b);
-        vec3 groundCol = mix(vec3(0.20, 0.18, 0.11), vec3(0.30, 0.26, 0.16), dMid.r * 0.55 + macroPatch * 0.45) * (0.76 + 0.48 * dNear.r);
+          vec3 dirtCol = mix(vec3(0.28, 0.20, 0.12), vec3(0.42, 0.31, 0.19), macroPatch * 0.65 + dMid.b * 0.35) * (0.76 + 0.48 * dNear.b);
+          vec3 groundCol = mix(vec3(0.20, 0.18, 0.11), vec3(0.30, 0.26, 0.16), dMid.r * 0.55 + macroPatch * 0.45) * (0.76 + 0.48 * dNear.r);
 
-        // Rich multi-tone sunlit meadow (deep forest clover <-> warm olive-emerald pasture)
-        vec3 deepMeadow = vec3(0.085, 0.215, 0.045);
-        vec3 lushGrass = vec3(0.165, 0.345, 0.075);
-        vec3 sunlitGrass = vec3(0.265, 0.435, 0.105);
-        vec3 grassBase = mix(deepMeadow, lushGrass, smoothstep(0.22, 0.72, macroPatch * 0.65 + dFar.r * 0.35));
-        grassBase = mix(grassBase, sunlitGrass, smoothstep(0.52, 0.88, mesoPatch * 0.60 + dMid.r * 0.40) * 0.72);
-        vec3 grassCol = grassBase * (0.76 + 0.48 * dNear.r);
+          // Rich multi-tone sunlit meadow (deep forest clover <-> warm olive-emerald pasture)
+          vec3 deepMeadow = vec3(0.085, 0.215, 0.045);
+          vec3 lushGrass = vec3(0.165, 0.345, 0.075);
+          vec3 sunlitGrass = vec3(0.265, 0.435, 0.105);
+          vec3 grassBase = mix(deepMeadow, lushGrass, smoothstep(0.22, 0.72, macroPatch * 0.65 + dFar.r * 0.35));
+          grassBase = mix(grassBase, sunlitGrass, smoothstep(0.52, 0.88, mesoPatch * 0.60 + dMid.r * 0.40) * 0.72);
+          vec3 grassCol = grassBase * (0.76 + 0.48 * dNear.r);
 
-        vec3 baseCol = dirtCol * splat.r + groundCol * splat.g + grassCol * splat.b;
+          vec3 baseCol = dirtCol * splat.r + groundCol * splat.g + grassCol * splat.b;
 
-        float shoreBlend = 1.0 - smoothstep(1.9, 3.8, vTerrainWorldPos.y);
-        vec3 sandCol = mix(vec3(0.52, 0.45, 0.32), vec3(0.42, 0.35, 0.24), dMid.b) * (0.82 + 0.36 * dNear.b);
-        float wetShore = 1.0 - smoothstep(1.55, 2.38, vTerrainWorldPos.y);
-        sandCol *= mix(1.0, 0.56, wetShore);
-        baseCol = mix(baseCol, sandCol, shoreBlend * (1.0 - smoothstep(0.18, 0.55, roadMask) * 0.92));
+          float shoreBlend = 1.0 - smoothstep(1.9, 3.8, vTerrainWorldPos.y);
+          vec3 sandCol = mix(vec3(0.52, 0.45, 0.32), vec3(0.42, 0.35, 0.24), dMid.b) * (0.82 + 0.36 * dNear.b);
+          float wetShore = 1.0 - smoothstep(1.55, 2.38, vTerrainWorldPos.y);
+          sandCol *= mix(1.0, 0.56, wetShore);
+          baseCol = mix(baseCol, sandCol, shoreBlend * (1.0 - smoothstep(0.18, 0.55, roadMask) * 0.92));
 
-        // Crisp dark charcoal-slate asphalt + organic earthy gravel shoulder (eliminates blurry pale halo)
-        float perturbedRoad = clamp(roadMask + edgeBreak * smoothstep(0.06, 0.55, roadMask), 0.0, 1.0);
-        float roadAlpha = smoothstep(0.26, 0.52, perturbedRoad);
-        float roadCenter = smoothstep(0.52, 0.88, perturbedRoad);
-        float vergeBand = smoothstep(0.12, 0.25, perturbedRoad) * (1.0 - smoothstep(0.27, 0.46, perturbedRoad));
-        vec3 vergeCol = mix(vec3(0.15, 0.13, 0.095), vec3(0.24, 0.21, 0.16), dNear.b) * (0.82 + 0.36 * mesoPatch);
+          // Crisp dark charcoal-slate asphalt + organic earthy gravel shoulder (eliminates blurry pale halo)
+          float perturbedRoad = clamp(roadMask + edgeBreak * smoothstep(0.06, 0.55, roadMask), 0.0, 1.0);
+          float roadAlpha = smoothstep(0.26, 0.52, perturbedRoad);
+          float roadCenter = smoothstep(0.52, 0.88, perturbedRoad);
+          float vergeBand = smoothstep(0.12, 0.25, perturbedRoad) * (1.0 - smoothstep(0.27, 0.46, perturbedRoad));
+          vec3 vergeCol = mix(vec3(0.15, 0.13, 0.095), vec3(0.24, 0.21, 0.16), dNear.b) * (0.82 + 0.36 * mesoPatch);
 
-        float tarmacPatch = mix(0.84, 1.14, macroPatch * 0.55 + dMid.g * 0.45);
-        vec3 edgeAsphalt = vec3(0.135, 0.140, 0.150);
-        vec3 wornAsphalt = vec3(0.088, 0.092, 0.102);
-        vec3 asphaltCol = mix(edgeAsphalt, wornAsphalt, roadCenter) * tarmacPatch * (0.80 + 0.42 * dNear.g);
+          float tarmacPatch = mix(0.84, 1.14, macroPatch * 0.55 + dMid.g * 0.45);
+          vec3 edgeAsphalt = vec3(0.135, 0.140, 0.150);
+          vec3 wornAsphalt = vec3(0.088, 0.092, 0.102);
+          vec3 asphaltCol = mix(edgeAsphalt, wornAsphalt, roadCenter) * tarmacPatch * (0.80 + 0.42 * dNear.g);
 
-        baseCol = mix(baseCol, vergeCol, vergeBand * 0.82);
-        baseCol = mix(baseCol, asphaltCol, roadAlpha);
+          baseCol = mix(baseCol, vergeCol, vergeBand * 0.82);
+          baseCol = mix(baseCol, asphaltCol, roadAlpha);
 
-        float slope = 1.0 - clamp(vTerrainWorldNormal.y, 0.0, 1.0);
-        float rockMask = smoothstep(0.11, 0.29, slope);
-        float strata = uTerrainQuality > 1.5
-          ? 0.72 + 0.28 * sin(vTerrainWorldPos.y * 2.9 + dFar.b * 5.2 + macroPatch * 3.4)
-          : 0.90;
-        vec3 cliffCol = mix(vec3(0.21, 0.20, 0.19), vec3(0.36, 0.34, 0.31), dMid.b) * (0.68 + 0.62 * dNear.b) * strata;
-        baseCol = mix(baseCol, cliffCol, rockMask * (1.0 - roadAlpha * 0.72) * 0.94);
+          float slope = 1.0 - clamp(vTerrainWorldNormal.y, 0.0, 1.0);
+          float rockMask = smoothstep(0.11, 0.29, slope);
+          float strata = uTerrainQuality > 1.5
+            ? 0.72 + 0.28 * sin(vTerrainWorldPos.y * 2.9 + dFar.b * 5.2 + macroPatch * 3.4)
+            : 0.90;
+          vec3 cliffCol = mix(vec3(0.21, 0.20, 0.19), vec3(0.36, 0.34, 0.31), dMid.b) * (0.68 + 0.62 * dNear.b) * strata;
+          baseCol = mix(baseCol, cliffCol, rockMask * (1.0 - roadAlpha * 0.72) * 0.94);
 
-        float tMicroH = mix(dNear.r * 0.48 + mesoPatch * 0.34 + dMid.r * 0.18, dNear.b * 0.62 + strata * 0.38, rockMask);
-        tMicroH = mix(tMicroH, dNear.g * 0.42, roadAlpha);
-        float tRoadAlpha = roadAlpha;
+          tMicroH = mix(dNear.r * 0.48 + mesoPatch * 0.34 + dMid.r * 0.18, dNear.b * 0.62 + strata * 0.38, rockMask);
+          tMicroH = mix(tMicroH, dNear.g * 0.42, roadAlpha);
+          tRoadAlpha = roadAlpha;
 
-        diffuseColor.rgb *= baseCol;`
+          diffuseColor.rgb *= baseCol;
+        }`
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -482,6 +496,7 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
   const fullTileIdxAttr = buildStridedTileIndex(1);
   const halfTileIdxAttr = buildStridedTileIndex(2);
   const quarterTileIdxAttr = buildStridedTileIndex(4);
+  const potatoTileIdxAttr = buildStridedTileIndex(8);
   const tileGeos = [];
 
   for (let cz = 0; cz < 4; cz++) {
@@ -555,6 +570,7 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
   const waterTime = { value: 0 };
   const waterGlint = { value: 0 };
   const waterFastUniform = { value: 0 };
+  const waterPotatoUniform = { value: 0 };
   const waterSunDir = { value: new THREE.Vector3(0.4, 0.7, 0.5).normalize() };
   const waterMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -575,6 +591,7 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
     shader.uniforms.uSizeXZ = { value: size };
     shader.uniforms.uWaterGlint = waterGlint;
     shader.uniforms.uWaterFast = waterFastUniform;
+    shader.uniforms.uWaterPotato = waterPotatoUniform;
     shader.uniforms.uSunDir = waterSunDir;
 
     shader.vertexShader = shader.vertexShader
@@ -582,14 +599,17 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
         '#include <common>',
         `#include <common>
         uniform float uTime;
+        uniform float uWaterPotato;
         varying vec3 vWaterWorld;`
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vec4 wp = modelMatrix * vec4(transformed, 1.0);
-        float wv = sin(wp.x * 0.08 + uTime * 1.35) * 0.07 + cos(wp.z * 0.09 - uTime * 1.1) * 0.06;
-        transformed.z += wv;
+        if (uWaterPotato < 0.5) {
+          float wv = sin(wp.x * 0.08 + uTime * 1.35) * 0.07 + cos(wp.z * 0.09 - uTime * 1.1) * 0.06;
+          transformed.z += wv;
+        }
         vWaterWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
       );
     shader.fragmentShader = shader.fragmentShader
@@ -602,54 +622,60 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
         uniform float uSizeXZ;
         uniform float uWaterGlint;
         uniform float uWaterFast;
+        uniform float uWaterPotato;
         uniform vec3 uSunDir;
         varying vec3 vWaterWorld;`
       )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        vec2 bathUv = (vWaterWorld.xz + uSizeXZ * 0.5) / uSizeXZ;
-        float inside = step(0.0, bathUv.x) * step(bathUv.x, 1.0) * step(0.0, bathUv.y) * step(bathUv.y, 1.0);
-        float encH = texture2D(uBathTex, clamp(bathUv, 0.0, 1.0)).r;
-        float terrY = mix(-18.0, encH * 80.0 - 10.0, inside);
-        float waterDepth = max(0.0, uWaterLevel - terrY);
-
-        float shallowT = smoothstep(0.2, 5.5, waterDepth);
-        float deepT = smoothstep(5.5, 18.0, waterDepth);
-        vec3 shoreTurquoise = vec3(0.16, 0.56, 0.62);
-        vec3 midAzure = vec3(0.09, 0.37, 0.49);
-        vec3 deepOcean = vec3(0.04, 0.16, 0.28);
-        vec3 waterCol = mix(shoreTurquoise, midAzure, shallowT);
-        waterCol = mix(waterCol, deepOcean, deepT);
-
-        float foamZone = 1.0 - smoothstep(0.0, 0.72, waterDepth);
-        if (uWaterFast < 0.5) {
-          float ripple = 0.5 + 0.5 * sin(waterDepth * 20.0 - uTime * 2.8 + sin(vWaterWorld.x * 0.35 + vWaterWorld.z * 0.35));
-          float foam = foamZone * smoothstep(0.32, 0.85, ripple + foamZone * 0.45);
-          waterCol = mix(waterCol, vec3(0.86, 0.93, 0.96), foam * 0.75);
+        if (uWaterPotato > 0.5) {
+          diffuseColor.rgb = vec3(0.08, 0.28, 0.42);
+          diffuseColor.a = 1.0;
         } else {
-          waterCol = mix(waterCol, vec3(0.76, 0.88, 0.92), foamZone * 0.42);
-        }
+          vec2 bathUv = (vWaterWorld.xz + uSizeXZ * 0.5) / uSizeXZ;
+          float inside = step(0.0, bathUv.x) * step(bathUv.x, 1.0) * step(0.0, bathUv.y) * step(bathUv.y, 1.0);
+          float encH = texture2D(uBathTex, clamp(bathUv, 0.0, 1.0)).r;
+          float terrY = mix(-18.0, encH * 80.0 - 10.0, inside);
+          float waterDepth = max(0.0, uWaterLevel - terrY);
 
-        if (uWaterGlint > 0.5) {
-          vec3 viewVec = cameraPosition - vWaterWorld;
-          float camDist = length(viewVec);
-          vec3 viewDir = viewVec / max(0.001, camDist);
-          float distFade = 1.0 - smoothstep(120.0, 520.0, camDist);
-          float fresnel = pow(1.0 - max(dot(viewDir, vec3(0.0, 1.0, 0.0)), 0.0), 3.6);
-          waterCol = mix(waterCol, vec3(0.24, 0.52, 0.72), fresnel * 0.56);
-          float wnx = (cos(vWaterWorld.x * 0.47 + vWaterWorld.z * 0.19 + uTime * 1.6) * 0.08 +
-                       sin(vWaterWorld.z * 0.81 - vWaterWorld.x * 0.27 - uTime * 1.3) * 0.05) * distFade;
-          float wnz = (sin(vWaterWorld.z * 0.63 - vWaterWorld.x * 0.21 - uTime * 1.45) * 0.08 +
-                       cos(vWaterWorld.x * 0.57 + vWaterWorld.z * 0.31 + uTime * 1.1) * 0.05) * distFade;
-          vec3 microN = normalize(vec3(wnx, 1.0, wnz));
-          vec3 reflDir = reflect(-viewDir, microN);
-          float spec = pow(max(dot(reflDir, normalize(uSunDir)), 0.0), 140.0);
-          waterCol += vec3(1.35, 1.18, 0.90) * spec * (0.45 + 0.95 * distFade);
-        }
+          float shallowT = smoothstep(0.2, 5.5, waterDepth);
+          float deepT = smoothstep(5.5, 18.0, waterDepth);
+          vec3 shoreTurquoise = vec3(0.16, 0.56, 0.62);
+          vec3 midAzure = vec3(0.09, 0.37, 0.49);
+          vec3 deepOcean = vec3(0.04, 0.16, 0.28);
+          vec3 waterCol = mix(shoreTurquoise, midAzure, shallowT);
+          waterCol = mix(waterCol, deepOcean, deepT);
 
-        diffuseColor.rgb = waterCol;
-        diffuseColor.a = mix(0.66, 0.92, smoothstep(0.0, 2.2, waterDepth));`
+          float foamZone = 1.0 - smoothstep(0.0, 0.72, waterDepth);
+          if (uWaterFast < 0.5) {
+            float ripple = 0.5 + 0.5 * sin(waterDepth * 20.0 - uTime * 2.8 + sin(vWaterWorld.x * 0.35 + vWaterWorld.z * 0.35));
+            float foam = foamZone * smoothstep(0.32, 0.85, ripple + foamZone * 0.45);
+            waterCol = mix(waterCol, vec3(0.86, 0.93, 0.96), foam * 0.75);
+          } else {
+            waterCol = mix(waterCol, vec3(0.76, 0.88, 0.92), foamZone * 0.42);
+          }
+
+          if (uWaterGlint > 0.5) {
+            vec3 viewVec = cameraPosition - vWaterWorld;
+            float camDist = length(viewVec);
+            vec3 viewDir = viewVec / max(0.001, camDist);
+            float distFade = 1.0 - smoothstep(120.0, 520.0, camDist);
+            float fresnel = pow(1.0 - max(dot(viewDir, vec3(0.0, 1.0, 0.0)), 0.0), 3.6);
+            waterCol = mix(waterCol, vec3(0.24, 0.52, 0.72), fresnel * 0.56);
+            float wnx = (cos(vWaterWorld.x * 0.47 + vWaterWorld.z * 0.19 + uTime * 1.6) * 0.08 +
+                         sin(vWaterWorld.z * 0.81 - vWaterWorld.x * 0.27 - uTime * 1.3) * 0.05) * distFade;
+            float wnz = (sin(vWaterWorld.z * 0.63 - vWaterWorld.x * 0.21 - uTime * 1.45) * 0.08 +
+                         cos(vWaterWorld.x * 0.57 + vWaterWorld.z * 0.31 + uTime * 1.1) * 0.05) * distFade;
+            vec3 microN = normalize(vec3(wnx, 1.0, wnz));
+            vec3 reflDir = reflect(-viewDir, microN);
+            float spec = pow(max(dot(reflDir, normalize(uSunDir)), 0.0), 140.0);
+            waterCol += vec3(1.35, 1.18, 0.90) * spec * (0.45 + 0.95 * distFade);
+          }
+
+          diffuseColor.rgb = waterCol;
+          diffuseColor.a = mix(0.66, 0.92, smoothstep(0.0, 2.2, waterDepth));
+        }`
       );
   };
 
@@ -714,6 +740,7 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
     waterAnimated = true,
     waterFast = false,
     waterSunGlint = false,
+    potatoMode = false,
     anisotropy = 4,
   } = {}) {
     const targetAniso = Math.max(1, Math.min(maxAniso, anisotropy));
@@ -727,15 +754,23 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
     terrainShaderQuality.value = terrainShaderLevel;
 
     const nextLod =
-      terrainLod === 'quarter' ? 'quarter' : terrainLod === 'half' ? 'half' : 'full';
+      terrainLod === 'potato'
+        ? 'potato'
+        : terrainLod === 'quarter'
+          ? 'quarter'
+          : terrainLod === 'half'
+            ? 'half'
+            : 'full';
     if (nextLod !== currentLod) {
       currentLod = nextLod;
       const attr =
-        nextLod === 'quarter'
-          ? quarterTileIdxAttr
-          : nextLod === 'half'
-            ? halfTileIdxAttr
-            : fullTileIdxAttr;
+        nextLod === 'potato'
+          ? potatoTileIdxAttr
+          : nextLod === 'quarter'
+            ? quarterTileIdxAttr
+            : nextLod === 'half'
+              ? halfTileIdxAttr
+              : fullTileIdxAttr;
       for (let i = 0; i < tileGeos.length; i++) {
         tileGeos[i].setIndex(attr);
       }
@@ -747,12 +782,16 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
     }
     waterAnimEnabled = Boolean(waterAnimated);
     waterFastUniform.value = waterFast ? 1.0 : 0.0;
+    waterPotatoUniform.value = potatoMode ? 1.0 : 0.0;
     waterGlint.value = waterSunGlint ? 1.0 : 0.0;
     const wantWaterNrm = waterAnimEnabled && !waterFast ? waterNormalTex : null;
-    if (waterMat.normalMap !== wantWaterNrm) {
+    const wantWaterTrans = !potatoMode;
+    if (waterMat.normalMap !== wantWaterNrm || waterMat.transparent !== wantWaterTrans) {
       waterMat.normalMap = wantWaterNrm;
-      waterMat.roughness = waterFast ? 0.28 : waterAnimEnabled ? 0.11 : 0.24;
-      waterMat.envMapIntensity = waterFast ? 0.0 : waterAnimEnabled ? 1.5 : 0.35;
+      waterMat.transparent = wantWaterTrans;
+      waterMat.roughness = potatoMode ? 0.85 : waterFast ? 0.28 : waterAnimEnabled ? 0.11 : 0.24;
+      waterMat.metalness = potatoMode ? 0.0 : 0.24;
+      waterMat.envMapIntensity = potatoMode || waterFast ? 0.0 : waterAnimEnabled ? 1.5 : 0.35;
       waterMat.needsUpdate = true;
     }
     innerWater.receiveShadow = Boolean(waterShadows);
