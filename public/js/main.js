@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createTerrainAndWater } from './terrain.js';
 import { createWorld } from './world.js';
 import { createSkyAndLighting } from './atmosphere.js';
+import { createNightLights } from './nightlights.js';
 
 const view = document.getElementById('view');
 const coordsEl = document.getElementById('coords');
@@ -77,6 +78,7 @@ const moveVec = new THREE.Vector3();
 
 let worldApi = null;
 let terrainApi = null;
+let nightApi = null;
 let manifestData = null;
 
 function setProgress(pct, text) {
@@ -96,6 +98,11 @@ function teleportToPoi(poi) {
   const approxY = Math.max(poi.y || 0, terrainApi.groundAt(spawnX, spawnZ));
   const surfaceY = worldApi.sampleSurfaceAt(spawnX, spawnZ, approxY + 3.5);
   playerPos.set(spawnX, surfaceY + (flyMode ? 12 : 1.72), spawnZ);
+  if (!flyMode) {
+    worldApi.resolveCollisions(playerPos, surfaceY, 0.38);
+    const cleanGround = worldApi.sampleSurfaceAt(playerPos.x, playerPos.z, surfaceY + 1.0);
+    playerPos.y = cleanGround + 1.72;
+  }
   playerVel.set(0, 0, 0);
   // Look toward island center when spawning on outer districts, or north in Big City
   if (poi.label === 'Big City') {
@@ -142,8 +149,16 @@ async function initWorld() {
     scene.add(worldApi.structuresGroup);
     scene.add(worldApi.treesGroup);
 
-    // Spawn cleanly in Big City overlooking downtown
+    nightApi = createNightLights(scene, worldApi.streetlamps);
+
+    // Spawn cleanly in Big City overlooking downtown and pre-compile all GPU shaders
     teleportToPoi(manifestData.pois[0]);
+    camera.position.copy(playerPos);
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
+    atmosphere.updateAtmosphere(0, playerPos);
+    renderer.compile(scene, camera);
+
     worldReady = true;
     setProgress(100, `${manifestData.objectsTotal.toLocaleString('es')} estructuras y ${manifestData.treesTotal.toLocaleString('es')} árboles listos.`);
     btnFps.disabled = false;
@@ -169,6 +184,9 @@ window.addEventListener('keydown', (e) => {
     updateModeUi();
   } else if (e.code === 'KeyH') {
     dockWrap.classList.toggle('collapsed');
+    dockToggle.textContent = dockWrap.classList.contains('collapsed')
+      ? 'Panel (H) ▲'
+      : 'Panel (H) ▼';
   }
 });
 
@@ -342,10 +360,20 @@ function updatePlayer(dt) {
     if (keys.KeyD || keys.ArrowRight) moveVec.add(rightVec);
     if (keys.KeyA || keys.ArrowLeft) moveVec.sub(rightVec);
 
+    const footYPre = playerPos.y - 1.72;
     if (moveVec.lengthSq() > 0) {
       moveVec.normalize().multiplyScalar(speed * dt);
-      playerPos.x = THREE.MathUtils.clamp(playerPos.x + moveVec.x, -580, 580);
-      playerPos.z = THREE.MathUtils.clamp(playerPos.z + moveVec.z, -580, 580);
+      const moveLen = moveVec.length();
+      const steps = Math.max(1, Math.ceil(moveLen / 0.2));
+      const sx = moveVec.x / steps;
+      const sz = moveVec.z / steps;
+      for (let s = 0; s < steps; s++) {
+        playerPos.x = THREE.MathUtils.clamp(playerPos.x + sx, -580, 580);
+        playerPos.z = THREE.MathUtils.clamp(playerPos.z + sz, -580, 580);
+        worldApi.resolveCollisions(playerPos, footYPre, 0.38);
+      }
+    } else {
+      worldApi.resolveCollisions(playerPos, footYPre, 0.38);
     }
 
     if (keys.Space && isGrounded) {
@@ -357,14 +385,27 @@ function updatePlayer(dt) {
     playerPos.y += playerVel.y * dt;
 
     const footY = playerPos.y - 1.72;
+    if (playerVel.y > 0) {
+      const ceilY = worldApi.sampleCeilingAt(playerPos.x, playerPos.z, footY);
+      if (playerPos.y > ceilY - 0.06) {
+        playerPos.y = ceilY - 0.06;
+        playerVel.y = 0;
+      }
+    }
+
     const supportY = Math.max(
       manifestData.terrain.waterLevel - 0.35,
-      worldApi.sampleSurfaceAt(playerPos.x, playerPos.z, footY)
+      worldApi.sampleSurfaceAt(playerPos.x, playerPos.z, playerPos.y - 1.72)
     );
     const eyeMin = supportY + 1.72;
     if (playerPos.y <= eyeMin) {
-      playerPos.y = eyeMin;
-      playerVel.y = 0;
+      if (playerVel.y <= 0) {
+        const stepDelta = eyeMin - playerPos.y;
+        playerPos.y = stepDelta > 0.04 && stepDelta < 0.75
+          ? THREE.MathUtils.lerp(playerPos.y, eyeMin, Math.min(1, dt * 18))
+          : eyeMin;
+        playerVel.y = 0;
+      }
       isGrounded = true;
     } else {
       isGrounded = false;
@@ -386,6 +427,7 @@ function tick(now) {
   if (terrainApi) terrainApi.updateWater(dt, elapsed);
   if (worldApi) worldApi.updateTrees(elapsed);
   atmosphere.updateAtmosphere(elapsed, playerPos);
+  if (nightApi) nightApi.updateNightLights(elapsed, playerPos, atmosphere.getNightFactor());
 
   hudTimer += dt;
   if (hudTimer >= 0.1) {

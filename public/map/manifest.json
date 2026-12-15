@@ -478,365 +478,2722 @@
     {
       "matId": "2_29",
       "matName": "Tile_1",
-      "objects": 644,
-      "vertices": 2576,
-      "indices": 3864,
+      "chunk": [
+        0,
+        0
+      ],
+      "bounds": [
+        -330.74,
+        9.23,
+        -318.52,
+        107.24
+      ],
+      "vertices": 732,
+      "indices": 1092,
       "posOffset": 0,
-      "nrmOffset": 30912,
-      "uvOffset": 61824,
-      "idxOffset": 82432
+      "nrmOffset": 8784,
+      "uvOffset": 17568,
+      "idxOffset": 23424
+    },
+    {
+      "matId": "2_29",
+      "matName": "Tile_1",
+      "chunk": [
+        0,
+        1
+      ],
+      "bounds": [
+        -369.95,
+        9.98,
+        -238.06,
+        44.59
+      ],
+      "vertices": 406,
+      "indices": 606,
+      "posOffset": 27792,
+      "nrmOffset": 32664,
+      "uvOffset": 37536,
+      "idxOffset": 40784
+    },
+    {
+      "matId": "2_29",
+      "matName": "Tile_1",
+      "chunk": [
+        1,
+        0
+      ],
+      "bounds": [
+        -224.56,
+        8.49,
+        -373.85,
+        44.04
+      ],
+      "vertices": 774,
+      "indices": 1158,
+      "posOffset": 43208,
+      "nrmOffset": 52496,
+      "uvOffset": 61784,
+      "idxOffset": 67976
+    },
+    {
+      "matId": "2_29",
+      "matName": "Tile_1",
+      "chunk": [
+        1,
+        1
+      ],
+      "bounds": [
+        -44.86,
+        5.67,
+        -101.58,
+        34.56
+      ],
+      "vertices": 336,
+      "indices": 504,
+      "posOffset": 72608,
+      "nrmOffset": 76640,
+      "uvOffset": 80672,
+      "idxOffset": 83360
+    },
+    {
+      "matId": "2_29",
+      "matName": "Tile_1",
+      "chunk": [
+        2,
+        1
+      ],
+      "bounds": [
+        73.84,
+        5.67,
+        -39.94,
+        21.9
+      ],
+      "vertices": 192,
+      "indices": 288,
+      "posOffset": 85376,
+      "nrmOffset": 87680,
+      "uvOffset": 89984,
+      "idxOffset": 91520
+    },
+    {
+      "matId": "2_29",
+      "matName": "Tile_1",
+      "chunk": [
+        2,
+        2
+      ],
+      "bounds": [
+        53.04,
+        5.67,
+        23.88,
+        20.76
+      ],
+      "vertices": 144,
+      "indices": 216,
+      "posOffset": 92672,
+      "nrmOffset": 94400,
+      "uvOffset": 96128,
+      "idxOffset": 97280
     },
     {
       "matId": "2_5",
       "matName": "Props_Props_01",
-      "objects": 530,
-      "vertices": 110624,
-      "indices": 166104,
-      "posOffset": 97888,
-      "nrmOffset": 1425376,
-      "uvOffset": 2752864,
-      "idxOffset": 3637856
+      "chunk": [
+        0,
+        1
+      ],
+      "bounds": [
+        -374.82,
+        5.61,
+        -65.64,
+        42.09
+      ],
+      "vertices": 19344,
+      "indices": 29016,
+      "posOffset": 98144,
+      "nrmOffset": 330272,
+      "uvOffset": 562400,
+      "idxOffset": 717152
+    },
+    {
+      "matId": "2_5",
+      "matName": "Props_Props_01",
+      "chunk": [
+        0,
+        3
+      ],
+      "bounds": [
+        -347.43,
+        3.44,
+        349.86,
+        44.4
+      ],
+      "vertices": 8704,
+      "indices": 13224,
+      "posOffset": 833216,
+      "nrmOffset": 937664,
+      "uvOffset": 1042112,
+      "idxOffset": 1111744
+    },
+    {
+      "matId": "2_5",
+      "matName": "Props_Props_01",
+      "chunk": [
+        1,
+        0
+      ],
+      "bounds": [
+        -6.38,
+        5.57,
+        -268.28,
+        9.75
+      ],
+      "vertices": 2209,
+      "indices": 3303,
+      "posOffset": 1164640,
+      "nrmOffset": 1191148,
+      "uvOffset": 1217656,
+      "idxOffset": 1235328
+    },
+    {
+      "matId": "2_5",
+      "matName": "Props_Props_01",
+      "chunk": [
+        1,
+        1
+      ],
+      "bounds": [
+        -77.78,
+        5.61,
+        -87.28,
+        112.57
+      ],
+      "vertices": 16668,
+      "indices": 24996,
+      "posOffset": 1248540,
+      "nrmOffset": 1448556,
+      "uvOffset": 1648572,
+      "idxOffset": 1781916
+    },
+    {
+      "matId": "2_5",
+      "matName": "Props_Props_01",
+      "chunk": [
+        1,
+        2
+      ],
+      "bounds": [
+        -95.8,
+        5.61,
+        50.72,
+        100.24
+      ],
+      "vertices": 41580,
+      "indices": 62364,
+      "posOffset": 1881900,
+      "nrmOffset": 2380860,
+      "uvOffset": 2879820,
+      "idxOffset": 3212460
+    },
+    {
+      "matId": "2_5",
+      "matName": "Props_Props_01",
+      "chunk": [
+        2,
+        0
+      ],
+      "bounds": [
+        3.71,
+        5.57,
+        -256.3,
+        7.97
+      ],
+      "vertices": 1745,
+      "indices": 2607,
+      "posOffset": 3461916,
+      "nrmOffset": 3482856,
+      "uvOffset": 3503796,
+      "idxOffset": 3517756
+    },
+    {
+      "matId": "2_5",
+      "matName": "Props_Props_01",
+      "chunk": [
+        2,
+        1
+      ],
+      "bounds": [
+        117.43,
+        5.07,
+        -132.62,
+        160.98
+      ],
+      "vertices": 20396,
+      "indices": 30594,
+      "posOffset": 3528184,
+      "nrmOffset": 3772936,
+      "uvOffset": 4017688,
+      "idxOffset": 4180856
     },
     {
       "matId": "3_13",
       "matName": "Gray",
-      "objects": 546,
-      "vertices": 14320,
-      "indices": 22152,
-      "posOffset": 4302272,
-      "nrmOffset": 4474112,
-      "uvOffset": 4645952,
-      "idxOffset": 4760512
+      "chunk": [
+        0,
+        2
+      ],
+      "bounds": [
+        -341.35,
+        10.4,
+        129.49,
+        52.21
+      ],
+      "vertices": 616,
+      "indices": 996,
+      "posOffset": 4303232,
+      "nrmOffset": 4310624,
+      "uvOffset": 4318016,
+      "idxOffset": 4322944
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "chunk": [
+        0,
+        3
+      ],
+      "bounds": [
+        -333.88,
+        2.17,
+        353.25,
+        72.4
+      ],
+      "vertices": 336,
+      "indices": 504,
+      "posOffset": 4326928,
+      "nrmOffset": 4330960,
+      "uvOffset": 4334992,
+      "idxOffset": 4337680
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "chunk": [
+        1,
+        0
+      ],
+      "bounds": [
+        -223.36,
+        36.13,
+        -400.09,
+        28.37
+      ],
+      "vertices": 1872,
+      "indices": 2808,
+      "posOffset": 4339696,
+      "nrmOffset": 4362160,
+      "uvOffset": 4384624,
+      "idxOffset": 4399600
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "chunk": [
+        1,
+        1
+      ],
+      "bounds": [
+        -29.27,
+        64.77,
+        -40.0,
+        70.42
+      ],
+      "vertices": 2376,
+      "indices": 3660,
+      "posOffset": 4410832,
+      "nrmOffset": 4439344,
+      "uvOffset": 4467856,
+      "idxOffset": 4486864
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "chunk": [
+        1,
+        2
+      ],
+      "bounds": [
+        -29.27,
+        6.57,
+        24.0,
+        35.12
+      ],
+      "vertices": 480,
+      "indices": 816,
+      "posOffset": 4501504,
+      "nrmOffset": 4507264,
+      "uvOffset": 4513024,
+      "idxOffset": 4516864
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "chunk": [
+        1,
+        3
+      ],
+      "bounds": [
+        -20.53,
+        14.12,
+        424.1,
+        5.58
+      ],
+      "vertices": 136,
+      "indices": 276,
+      "posOffset": 4520128,
+      "nrmOffset": 4521760,
+      "uvOffset": 4523392,
+      "idxOffset": 4524480
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "chunk": [
+        2,
+        0
+      ],
+      "bounds": [
+        245.41,
+        69.02,
+        -378.22,
+        28.38
+      ],
+      "vertices": 1872,
+      "indices": 2808,
+      "posOffset": 4525584,
+      "nrmOffset": 4548048,
+      "uvOffset": 4570512,
+      "idxOffset": 4585488
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "chunk": [
+        2,
+        1
+      ],
+      "bounds": [
+        114.65,
+        22.55,
+        -97.24,
+        132.07
+      ],
+      "vertices": 616,
+      "indices": 1092,
+      "posOffset": 4596720,
+      "nrmOffset": 4604112,
+      "uvOffset": 4611504,
+      "idxOffset": 4616432
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "chunk": [
+        2,
+        2
+      ],
+      "bounds": [
+        121.48,
+        11.0,
+        121.49,
+        163.54
+      ],
+      "vertices": 928,
+      "indices": 1560,
+      "posOffset": 4620800,
+      "nrmOffset": 4631936,
+      "uvOffset": 4643072,
+      "idxOffset": 4650496
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "chunk": [
+        2,
+        3
+      ],
+      "bounds": [
+        233.13,
+        6.16,
+        278.77,
+        27.03
+      ],
+      "vertices": 1769,
+      "indices": 2649,
+      "posOffset": 4656736,
+      "nrmOffset": 4677964,
+      "uvOffset": 4699192,
+      "idxOffset": 4713344
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "chunk": [
+        3,
+        1
+      ],
+      "bounds": [
+        355.88,
+        6.05,
+        -36.58,
+        18.43
+      ],
+      "vertices": 480,
+      "indices": 720,
+      "posOffset": 4723940,
+      "nrmOffset": 4729700,
+      "uvOffset": 4735460,
+      "idxOffset": 4739300
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "chunk": [
+        3,
+        2
+      ],
+      "bounds": [
+        276.09,
+        6.16,
+        237.64,
+        25.04
+      ],
+      "vertices": 1522,
+      "indices": 2250,
+      "posOffset": 4742180,
+      "nrmOffset": 4760444,
+      "uvOffset": 4778708,
+      "idxOffset": 4790884
+    },
+    {
+      "matId": "3_13",
+      "matName": "Gray",
+      "chunk": [
+        3,
+        3
+      ],
+      "bounds": [
+        264.54,
+        6.16,
+        262.68,
+        21.96
+      ],
+      "vertices": 1367,
+      "indices": 2013,
+      "posOffset": 4799884,
+      "nrmOffset": 4816288,
+      "uvOffset": 4832692,
+      "idxOffset": 4843628
     },
     {
       "matId": "2_20",
       "matName": "House_0",
-      "objects": 50,
-      "vertices": 56230,
-      "indices": 125763,
-      "posOffset": 4849120,
-      "nrmOffset": 5523880,
-      "uvOffset": 6198640,
-      "idxOffset": 6648480
+      "chunk": [
+        0,
+        2
+      ],
+      "bounds": [
+        -345.73,
+        4.98,
+        164.07,
+        25.81
+      ],
+      "vertices": 1667,
+      "indices": 3573,
+      "posOffset": 4851680,
+      "nrmOffset": 4871684,
+      "uvOffset": 4891688,
+      "idxOffset": 4905024
+    },
+    {
+      "matId": "2_20",
+      "matName": "House_0",
+      "chunk": [
+        0,
+        3
+      ],
+      "bounds": [
+        -330.92,
+        5.16,
+        351.32,
+        92.5
+      ],
+      "vertices": 10310,
+      "indices": 22182,
+      "posOffset": 4919316,
+      "nrmOffset": 5043036,
+      "uvOffset": 5166756,
+      "idxOffset": 5249236
+    },
+    {
+      "matId": "2_20",
+      "matName": "House_0",
+      "chunk": [
+        1,
+        0
+      ],
+      "bounds": [
+        -65.68,
+        7.1,
+        -272.14,
+        48.87
+      ],
+      "vertices": 1877,
+      "indices": 4128,
+      "posOffset": 5337964,
+      "nrmOffset": 5360488,
+      "uvOffset": 5383012,
+      "idxOffset": 5398028
+    },
+    {
+      "matId": "2_20",
+      "matName": "House_0",
+      "chunk": [
+        1,
+        1
+      ],
+      "bounds": [
+        -104.56,
+        7.01,
+        -122.93,
+        158.7
+      ],
+      "vertices": 5761,
+      "indices": 12483,
+      "posOffset": 5414540,
+      "nrmOffset": 5483672,
+      "uvOffset": 5552804,
+      "idxOffset": 5598892
+    },
+    {
+      "matId": "2_20",
+      "matName": "House_0",
+      "chunk": [
+        1,
+        2
+      ],
+      "bounds": [
+        -109.18,
+        7.84,
+        47.88,
+        109.29
+      ],
+      "vertices": 10835,
+      "indices": 23799,
+      "posOffset": 5648824,
+      "nrmOffset": 5778844,
+      "uvOffset": 5908864,
+      "idxOffset": 5995544
+    },
+    {
+      "matId": "2_20",
+      "matName": "House_0",
+      "chunk": [
+        1,
+        3
+      ],
+      "bounds": [
+        -36.93,
+        8.85,
+        406.8,
+        21.37
+      ],
+      "vertices": 1686,
+      "indices": 3753,
+      "posOffset": 6090740,
+      "nrmOffset": 6110972,
+      "uvOffset": 6131204,
+      "idxOffset": 6144692
+    },
+    {
+      "matId": "2_20",
+      "matName": "House_0",
+      "chunk": [
+        2,
+        1
+      ],
+      "bounds": [
+        133.39,
+        17.44,
+        -109.92,
+        151.98
+      ],
+      "vertices": 7736,
+      "indices": 16893,
+      "posOffset": 6159704,
+      "nrmOffset": 6252536,
+      "uvOffset": 6345368,
+      "idxOffset": 6407256
+    },
+    {
+      "matId": "2_20",
+      "matName": "House_0",
+      "chunk": [
+        2,
+        2
+      ],
+      "bounds": [
+        136.17,
+        7.96,
+        73.4,
+        121.52
+      ],
+      "vertices": 3335,
+      "indices": 7314,
+      "posOffset": 6474828,
+      "nrmOffset": 6514848,
+      "uvOffset": 6554868,
+      "idxOffset": 6581548
+    },
+    {
+      "matId": "2_20",
+      "matName": "House_0",
+      "chunk": [
+        2,
+        3
+      ],
+      "bounds": [
+        5.05,
+        5.48,
+        429.5,
+        6.16
+      ],
+      "vertices": 984,
+      "indices": 2184,
+      "posOffset": 6610804,
+      "nrmOffset": 6622612,
+      "uvOffset": 6634420,
+      "idxOffset": 6642292
+    },
+    {
+      "matId": "2_20",
+      "matName": "House_0",
+      "chunk": [
+        3,
+        1
+      ],
+      "bounds": [
+        354.91,
+        17.66,
+        -104.82,
+        142.57
+      ],
+      "vertices": 3372,
+      "indices": 7326,
+      "posOffset": 6651028,
+      "nrmOffset": 6691492,
+      "uvOffset": 6731956,
+      "idxOffset": 6758932
+    },
+    {
+      "matId": "2_20",
+      "matName": "House_0",
+      "chunk": [
+        3,
+        2
+      ],
+      "bounds": [
+        335.71,
+        8.37,
+        101.63,
+        105.28
+      ],
+      "vertices": 1383,
+      "indices": 3000,
+      "posOffset": 6788236,
+      "nrmOffset": 6804832,
+      "uvOffset": 6821428,
+      "idxOffset": 6832492
+    },
+    {
+      "matId": "2_20",
+      "matName": "House_0",
+      "chunk": [
+        3,
+        3
+      ],
+      "bounds": [
+        347.09,
+        7.97,
+        340.06,
+        83.87
+      ],
+      "vertices": 6561,
+      "indices": 14565,
+      "posOffset": 6844492,
+      "nrmOffset": 6923224,
+      "uvOffset": 7001956,
+      "idxOffset": 7054444
     },
     {
       "matId": "3_19",
       "matName": "Tree",
-      "objects": 96,
-      "vertices": 2880,
-      "indices": 4356,
-      "posOffset": 7151532,
-      "nrmOffset": 7186092,
-      "uvOffset": 7220652,
-      "idxOffset": 7243692
+      "chunk": [
+        0,
+        2
+      ],
+      "bounds": [
+        -338.18,
+        8.84,
+        80.62,
+        5.52
+      ],
+      "vertices": 60,
+      "indices": 90,
+      "posOffset": 7112704,
+      "nrmOffset": 7113424,
+      "uvOffset": 7114144,
+      "idxOffset": 7114624
+    },
+    {
+      "matId": "3_19",
+      "matName": "Tree",
+      "chunk": [
+        0,
+        3
+      ],
+      "bounds": [
+        -316.21,
+        3.66,
+        331.88,
+        68.75
+      ],
+      "vertices": 576,
+      "indices": 864,
+      "posOffset": 7114984,
+      "nrmOffset": 7121896,
+      "uvOffset": 7128808,
+      "idxOffset": 7133416
+    },
+    {
+      "matId": "3_19",
+      "matName": "Tree",
+      "chunk": [
+        1,
+        2
+      ],
+      "bounds": [
+        -139.67,
+        10.69,
+        34.84,
+        65.13
+      ],
+      "vertices": 936,
+      "indices": 1404,
+      "posOffset": 7136872,
+      "nrmOffset": 7148104,
+      "uvOffset": 7159336,
+      "idxOffset": 7166824
+    },
+    {
+      "matId": "3_19",
+      "matName": "Tree",
+      "chunk": [
+        1,
+        3
+      ],
+      "bounds": [
+        -25.57,
+        9.1,
+        416.45,
+        12.99
+      ],
+      "vertices": 372,
+      "indices": 558,
+      "posOffset": 7172440,
+      "nrmOffset": 7176904,
+      "uvOffset": 7181368,
+      "idxOffset": 7184344
+    },
+    {
+      "matId": "3_19",
+      "matName": "Tree",
+      "chunk": [
+        2,
+        0
+      ],
+      "bounds": [
+        158.41,
+        35.2,
+        -406.12,
+        6.38
+      ],
+      "vertices": 168,
+      "indices": 264,
+      "posOffset": 7186576,
+      "nrmOffset": 7188592,
+      "uvOffset": 7190608,
+      "idxOffset": 7191952
+    },
+    {
+      "matId": "3_19",
+      "matName": "Tree",
+      "chunk": [
+        2,
+        1
+      ],
+      "bounds": [
+        120.63,
+        23.13,
+        -156.36,
+        98.4
+      ],
+      "vertices": 372,
+      "indices": 558,
+      "posOffset": 7193008,
+      "nrmOffset": 7197472,
+      "uvOffset": 7201936,
+      "idxOffset": 7204912
+    },
+    {
+      "matId": "3_19",
+      "matName": "Tree",
+      "chunk": [
+        2,
+        2
+      ],
+      "bounds": [
+        211.97,
+        9.37,
+        50.44,
+        5.52
+      ],
+      "vertices": 60,
+      "indices": 90,
+      "posOffset": 7207144,
+      "nrmOffset": 7207864,
+      "uvOffset": 7208584,
+      "idxOffset": 7209064
+    },
+    {
+      "matId": "3_19",
+      "matName": "Tree",
+      "chunk": [
+        3,
+        0
+      ],
+      "bounds": [
+        352.54,
+        45.82,
+        -365.82,
+        6.38
+      ],
+      "vertices": 168,
+      "indices": 264,
+      "posOffset": 7209424,
+      "nrmOffset": 7211440,
+      "uvOffset": 7213456,
+      "idxOffset": 7214800
+    },
+    {
+      "matId": "3_19",
+      "matName": "Tree",
+      "chunk": [
+        3,
+        1
+      ],
+      "bounds": [
+        322.56,
+        14.18,
+        -180.2,
+        5.96
+      ],
+      "vertices": 168,
+      "indices": 264,
+      "posOffset": 7215856,
+      "nrmOffset": 7217872,
+      "uvOffset": 7219888,
+      "idxOffset": 7221232
     },
     {
       "matId": "2_14",
       "matName": "SPW_Urban_Road",
-      "objects": 15,
-      "vertices": 9140,
-      "indices": 15540,
-      "posOffset": 7261116,
-      "nrmOffset": 7370796,
-      "uvOffset": 7480476,
-      "idxOffset": 7553596
+      "chunk": [
+        1,
+        1
+      ],
+      "bounds": [
+        -135.09,
+        4.6,
+        -28.37,
+        46.4
+      ],
+      "vertices": 184,
+      "indices": 276,
+      "posOffset": 7222288,
+      "nrmOffset": 7224496,
+      "uvOffset": 7226704,
+      "idxOffset": 7228176
+    },
+    {
+      "matId": "2_14",
+      "matName": "SPW_Urban_Road",
+      "chunk": [
+        1,
+        2
+      ],
+      "bounds": [
+        -3.08,
+        8.04,
+        187.93,
+        63.96
+      ],
+      "vertices": 2671,
+      "indices": 4533,
+      "posOffset": 7229280,
+      "nrmOffset": 7261332,
+      "uvOffset": 7293384,
+      "idxOffset": 7314752
+    },
+    {
+      "matId": "2_14",
+      "matName": "SPW_Urban_Road",
+      "chunk": [
+        1,
+        3
+      ],
+      "bounds": [
+        -3.08,
+        8.04,
+        265.0,
+        23.05
+      ],
+      "vertices": 709,
+      "indices": 1191,
+      "posOffset": 7332884,
+      "nrmOffset": 7341392,
+      "uvOffset": 7349900,
+      "idxOffset": 7355572
+    },
+    {
+      "matId": "2_14",
+      "matName": "SPW_Urban_Road",
+      "chunk": [
+        2,
+        2
+      ],
+      "bounds": [
+        4.53,
+        8.04,
+        189.5,
+        66.08
+      ],
+      "vertices": 3180,
+      "indices": 5502,
+      "posOffset": 7360336,
+      "nrmOffset": 7398496,
+      "uvOffset": 7436656,
+      "idxOffset": 7462096
+    },
+    {
+      "matId": "2_14",
+      "matName": "SPW_Urban_Road",
+      "chunk": [
+        2,
+        3
+      ],
+      "bounds": [
+        4.53,
+        8.04,
+        265.0,
+        24.61
+      ],
+      "vertices": 861,
+      "indices": 1464,
+      "posOffset": 7484104,
+      "nrmOffset": 7494436,
+      "uvOffset": 7504768,
+      "idxOffset": 7511656
+    },
+    {
+      "matId": "2_14",
+      "matName": "SPW_Urban_Road",
+      "chunk": [
+        3,
+        1
+      ],
+      "bounds": [
+        393.93,
+        4.54,
+        -0.88,
+        12.33
+      ],
+      "vertices": 103,
+      "indices": 165,
+      "posOffset": 7517512,
+      "nrmOffset": 7518748,
+      "uvOffset": 7519984,
+      "idxOffset": 7520808
+    },
+    {
+      "matId": "2_14",
+      "matName": "SPW_Urban_Road",
+      "chunk": [
+        3,
+        2
+      ],
+      "bounds": [
+        355.74,
+        1.31,
+        41.21,
+        67.02
+      ],
+      "vertices": 1218,
+      "indices": 1923,
+      "posOffset": 7521468,
+      "nrmOffset": 7536084,
+      "uvOffset": 7550700,
+      "idxOffset": 7560444
+    },
+    {
+      "matId": "2_14",
+      "matName": "SPW_Urban_Road",
+      "chunk": [
+        3,
+        3
+      ],
+      "bounds": [
+        294.38,
+        4.6,
+        295.26,
+        52.09
+      ],
+      "vertices": 160,
+      "indices": 240,
+      "posOffset": 7568136,
+      "nrmOffset": 7570056,
+      "uvOffset": 7571976,
+      "idxOffset": 7573256
     },
     {
       "matId": "2_18",
       "matName": "Hazard",
-      "objects": 6,
-      "vertices": 10488,
-      "indices": 23472,
-      "posOffset": 7615756,
-      "nrmOffset": 7741612,
-      "uvOffset": 7867468,
-      "idxOffset": 7951372
+      "chunk": [
+        0,
+        0
+      ],
+      "bounds": [
+        -338.07,
+        15.91,
+        -385.81,
+        110.01
+      ],
+      "vertices": 8002,
+      "indices": 17634,
+      "posOffset": 7574216,
+      "nrmOffset": 7670240,
+      "uvOffset": 7766264,
+      "idxOffset": 7830280
+    },
+    {
+      "matId": "2_18",
+      "matName": "Hazard",
+      "chunk": [
+        0,
+        1
+      ],
+      "bounds": [
+        -285.44,
+        11.39,
+        -236.52,
+        15.5
+      ],
+      "vertices": 1741,
+      "indices": 3855,
+      "posOffset": 7900816,
+      "nrmOffset": 7921708,
+      "uvOffset": 7942600,
+      "idxOffset": 7956528
+    },
+    {
+      "matId": "2_18",
+      "matName": "Hazard",
+      "chunk": [
+        1,
+        0
+      ],
+      "bounds": [
+        -248.71,
+        17.86,
+        -393.04,
+        12.66
+      ],
+      "vertices": 720,
+      "indices": 1536,
+      "posOffset": 7971948,
+      "nrmOffset": 7980588,
+      "uvOffset": 7989228,
+      "idxOffset": 7994988
     },
     {
       "matId": "2_11",
       "matName": "SPW_Urban_Props_Container_Color02",
-      "objects": 5,
-      "vertices": 120,
-      "indices": 180,
-      "posOffset": 8045260,
-      "nrmOffset": 8046700,
-      "uvOffset": 8048140,
-      "idxOffset": 8049100
+      "chunk": [
+        0,
+        0
+      ],
+      "bounds": [
+        -391.13,
+        11.57,
+        -389.82,
+        6.62
+      ],
+      "vertices": 24,
+      "indices": 36,
+      "posOffset": 8001132,
+      "nrmOffset": 8001420,
+      "uvOffset": 8001708,
+      "idxOffset": 8001900
+    },
+    {
+      "matId": "2_11",
+      "matName": "SPW_Urban_Props_Container_Color02",
+      "chunk": [
+        0,
+        1
+      ],
+      "bounds": [
+        -367.92,
+        10.26,
+        -237.72,
+        29.18
+      ],
+      "vertices": 72,
+      "indices": 108,
+      "posOffset": 8002044,
+      "nrmOffset": 8002908,
+      "uvOffset": 8003772,
+      "idxOffset": 8004348
+    },
+    {
+      "matId": "2_11",
+      "matName": "SPW_Urban_Props_Container_Color02",
+      "chunk": [
+        3,
+        2
+      ],
+      "bounds": [
+        263.25,
+        7.75,
+        198.94,
+        5.14
+      ],
+      "vertices": 24,
+      "indices": 36,
+      "posOffset": 8004780,
+      "nrmOffset": 8005068,
+      "uvOffset": 8005356,
+      "idxOffset": 8005548
     },
     {
       "matId": "2_33",
       "matName": "Diffuse_01",
-      "objects": 188,
-      "vertices": 14876,
-      "indices": 26394,
-      "posOffset": 8049820,
-      "nrmOffset": 8228332,
-      "uvOffset": 8406844,
-      "idxOffset": 8525852
+      "chunk": [
+        0,
+        0
+      ],
+      "bounds": [
+        -340.99,
+        10.65,
+        -339.52,
+        127.47
+      ],
+      "vertices": 9532,
+      "indices": 18030,
+      "posOffset": 8005692,
+      "nrmOffset": 8120076,
+      "uvOffset": 8234460,
+      "idxOffset": 8310716
+    },
+    {
+      "matId": "2_33",
+      "matName": "Diffuse_01",
+      "chunk": [
+        0,
+        1
+      ],
+      "bounds": [
+        -370.52,
+        9.98,
+        -237.03,
+        44.23
+      ],
+      "vertices": 800,
+      "indices": 1200,
+      "posOffset": 8382836,
+      "nrmOffset": 8392436,
+      "uvOffset": 8402036,
+      "idxOffset": 8408436
+    },
+    {
+      "matId": "2_33",
+      "matName": "Diffuse_01",
+      "chunk": [
+        0,
+        2
+      ],
+      "bounds": [
+        -298.4,
+        7.95,
+        123.5,
+        23.63
+      ],
+      "vertices": 1832,
+      "indices": 2784,
+      "posOffset": 8413236,
+      "nrmOffset": 8435220,
+      "uvOffset": 8457204,
+      "idxOffset": 8471860
+    },
+    {
+      "matId": "2_33",
+      "matName": "Diffuse_01",
+      "chunk": [
+        0,
+        3
+      ],
+      "bounds": [
+        -280.2,
+        2.66,
+        325.6,
+        4.35
+      ],
+      "vertices": 356,
+      "indices": 588,
+      "posOffset": 8482996,
+      "nrmOffset": 8487268,
+      "uvOffset": 8491540,
+      "idxOffset": 8494388
+    },
+    {
+      "matId": "2_33",
+      "matName": "Diffuse_01",
+      "chunk": [
+        1,
+        0
+      ],
+      "bounds": [
+        -223.75,
+        8.49,
+        -373.85,
+        44.09
+      ],
+      "vertices": 1724,
+      "indices": 2778,
+      "posOffset": 8496740,
+      "nrmOffset": 8517428,
+      "uvOffset": 8538116,
+      "idxOffset": 8551908
+    },
+    {
+      "matId": "2_33",
+      "matName": "Diffuse_01",
+      "chunk": [
+        3,
+        3
+      ],
+      "bounds": [
+        283.01,
+        5.35,
+        354.13,
+        7.63
+      ],
+      "vertices": 640,
+      "indices": 1014,
+      "posOffset": 8563020,
+      "nrmOffset": 8570700,
+      "uvOffset": 8578380,
+      "idxOffset": 8583500
     },
     {
       "matId": "2_19",
       "matName": "Heli_1",
-      "objects": 8,
-      "vertices": 9122,
-      "indices": 18516,
-      "posOffset": 8631428,
-      "nrmOffset": 8740892,
-      "uvOffset": 8850356,
-      "idxOffset": 8923332
+      "chunk": [
+        0,
+        0
+      ],
+      "bounds": [
+        -326.37,
+        13.09,
+        -285.67,
+        10.92
+      ],
+      "vertices": 4554,
+      "indices": 9225,
+      "posOffset": 8587556,
+      "nrmOffset": 8642204,
+      "uvOffset": 8696852,
+      "idxOffset": 8733284
+    },
+    {
+      "matId": "2_19",
+      "matName": "Heli_1",
+      "chunk": [
+        0,
+        1
+      ],
+      "bounds": [
+        -366.7,
+        11.36,
+        -239.78,
+        10.04
+      ],
+      "vertices": 4555,
+      "indices": 9234,
+      "posOffset": 8770184,
+      "nrmOffset": 8824844,
+      "uvOffset": 8879504,
+      "idxOffset": 8915944
     },
     {
       "matId": "2_21",
       "matName": "House_1",
-      "objects": 22,
-      "vertices": 10240,
-      "indices": 22764,
-      "posOffset": 8997396,
-      "nrmOffset": 9120276,
-      "uvOffset": 9243156,
-      "idxOffset": 9325076
+      "chunk": [
+        0,
+        1
+      ],
+      "bounds": [
+        -374.02,
+        6.2,
+        -64.01,
+        50.65
+      ],
+      "vertices": 4052,
+      "indices": 9147,
+      "posOffset": 8952880,
+      "nrmOffset": 9001504,
+      "uvOffset": 9050128,
+      "idxOffset": 9082544
+    },
+    {
+      "matId": "2_21",
+      "matName": "House_1",
+      "chunk": [
+        0,
+        2
+      ],
+      "bounds": [
+        -259.87,
+        6.2,
+        84.61,
+        13.04
+      ],
+      "vertices": 453,
+      "indices": 936,
+      "posOffset": 9119132,
+      "nrmOffset": 9124568,
+      "uvOffset": 9130004,
+      "idxOffset": 9133628
+    },
+    {
+      "matId": "2_21",
+      "matName": "House_1",
+      "chunk": [
+        0,
+        3
+      ],
+      "bounds": [
+        -399.37,
+        4.32,
+        318.5,
+        17.62
+      ],
+      "vertices": 919,
+      "indices": 1878,
+      "posOffset": 9137372,
+      "nrmOffset": 9148400,
+      "uvOffset": 9159428,
+      "idxOffset": 9166780
+    },
+    {
+      "matId": "2_21",
+      "matName": "House_1",
+      "chunk": [
+        1,
+        0
+      ],
+      "bounds": [
+        -12.5,
+        6.22,
+        -252.9,
+        14.0
+      ],
+      "vertices": 315,
+      "indices": 603,
+      "posOffset": 9174292,
+      "nrmOffset": 9178072,
+      "uvOffset": 9181852,
+      "idxOffset": 9184372
+    },
+    {
+      "matId": "2_21",
+      "matName": "House_1",
+      "chunk": [
+        1,
+        1
+      ],
+      "bounds": [
+        -12.5,
+        6.22,
+        -251.31,
+        12.94
+      ],
+      "vertices": 182,
+      "indices": 363,
+      "posOffset": 9186784,
+      "nrmOffset": 9188968,
+      "uvOffset": 9191152,
+      "idxOffset": 9192608
+    },
+    {
+      "matId": "2_21",
+      "matName": "House_1",
+      "chunk": [
+        1,
+        2
+      ],
+      "bounds": [
+        -59.23,
+        6.19,
+        74.99,
+        26.11
+      ],
+      "vertices": 908,
+      "indices": 1833,
+      "posOffset": 9194060,
+      "nrmOffset": 9204956,
+      "uvOffset": 9215852,
+      "idxOffset": 9223116
+    },
+    {
+      "matId": "2_21",
+      "matName": "House_1",
+      "chunk": [
+        2,
+        0
+      ],
+      "bounds": [
+        85.16,
+        23.94,
+        -329.37,
+        69.37
+      ],
+      "vertices": 925,
+      "indices": 1893,
+      "posOffset": 9230448,
+      "nrmOffset": 9241548,
+      "uvOffset": 9252648,
+      "idxOffset": 9260048
+    },
+    {
+      "matId": "2_21",
+      "matName": "House_1",
+      "chunk": [
+        2,
+        1
+      ],
+      "bounds": [
+        9.2,
+        6.22,
+        -225.3,
+        13.59
+      ],
+      "vertices": 450,
+      "indices": 918,
+      "posOffset": 9267620,
+      "nrmOffset": 9273020,
+      "uvOffset": 9278420,
+      "idxOffset": 9282020
+    },
+    {
+      "matId": "2_21",
+      "matName": "House_1",
+      "chunk": [
+        2,
+        3
+      ],
+      "bounds": [
+        63.5,
+        6.17,
+        360.27,
+        12.27
+      ],
+      "vertices": 454,
+      "indices": 1125,
+      "posOffset": 9285692,
+      "nrmOffset": 9291140,
+      "uvOffset": 9296588,
+      "idxOffset": 9300220
+    },
+    {
+      "matId": "2_21",
+      "matName": "House_1",
+      "chunk": [
+        3,
+        1
+      ],
+      "bounds": [
+        397.31,
+        6.34,
+        -86.87,
+        48.76
+      ],
+      "vertices": 1358,
+      "indices": 2943,
+      "posOffset": 9304720,
+      "nrmOffset": 9321016,
+      "uvOffset": 9337312,
+      "idxOffset": 9348176
     },
     {
       "matId": "2_10",
       "matName": "SPW_Urban_Props_Container_Color01",
-      "objects": 6,
-      "vertices": 144,
-      "indices": 216,
-      "posOffset": 9416132,
-      "nrmOffset": 9417860,
-      "uvOffset": 9419588,
-      "idxOffset": 9420740
+      "chunk": [
+        0,
+        0
+      ],
+      "bounds": [
+        -394.59,
+        10.92,
+        -325.55,
+        83.85
+      ],
+      "vertices": 55,
+      "indices": 81,
+      "posOffset": 9359948,
+      "nrmOffset": 9360608,
+      "uvOffset": 9361268,
+      "idxOffset": 9361708
+    },
+    {
+      "matId": "2_10",
+      "matName": "SPW_Urban_Props_Container_Color01",
+      "chunk": [
+        0,
+        1
+      ],
+      "bounds": [
+        -371.75,
+        11.89,
+        -241.53,
+        31.08
+      ],
+      "vertices": 67,
+      "indices": 99,
+      "posOffset": 9362032,
+      "nrmOffset": 9362836,
+      "uvOffset": 9363640,
+      "idxOffset": 9364176
+    },
+    {
+      "matId": "2_10",
+      "matName": "SPW_Urban_Props_Container_Color01",
+      "chunk": [
+        3,
+        2
+      ],
+      "bounds": [
+        267.53,
+        6.25,
+        217.79,
+        6.44
+      ],
+      "vertices": 24,
+      "indices": 36,
+      "posOffset": 9364572,
+      "nrmOffset": 9364860,
+      "uvOffset": 9365148,
+      "idxOffset": 9365340
     },
     {
       "matId": "2_26",
       "matName": "Skyscraper_0",
-      "objects": 47,
-      "vertices": 75667,
-      "indices": 152592,
-      "posOffset": 9421604,
-      "nrmOffset": 10329608,
-      "uvOffset": 11237612,
-      "idxOffset": 11842948
+      "chunk": [
+        1,
+        1
+      ],
+      "bounds": [
+        -30.69,
+        35.21,
+        -48.38,
+        53.28
+      ],
+      "vertices": 32680,
+      "indices": 65448,
+      "posOffset": 9365484,
+      "nrmOffset": 9757644,
+      "uvOffset": 10149804,
+      "idxOffset": 10411244
+    },
+    {
+      "matId": "2_26",
+      "matName": "Skyscraper_0",
+      "chunk": [
+        1,
+        2
+      ],
+      "bounds": [
+        -34.9,
+        24.57,
+        21.62,
+        42.2
+      ],
+      "vertices": 16878,
+      "indices": 33702,
+      "posOffset": 10673036,
+      "nrmOffset": 10875572,
+      "uvOffset": 11078108,
+      "idxOffset": 11213132
+    },
+    {
+      "matId": "2_26",
+      "matName": "Skyscraper_0",
+      "chunk": [
+        2,
+        1
+      ],
+      "bounds": [
+        43.06,
+        27.21,
+        -40.92,
+        46.17
+      ],
+      "vertices": 16186,
+      "indices": 32724,
+      "posOffset": 11347940,
+      "nrmOffset": 11542172,
+      "uvOffset": 11736404,
+      "idxOffset": 11865892
+    },
+    {
+      "matId": "2_26",
+      "matName": "Skyscraper_0",
+      "chunk": [
+        2,
+        2
+      ],
+      "bounds": [
+        31.5,
+        17.23,
+        24.16,
+        31.52
+      ],
+      "vertices": 8604,
+      "indices": 16929,
+      "posOffset": 11996788,
+      "nrmOffset": 12100036,
+      "uvOffset": 12203284,
+      "idxOffset": 12272116
     },
     {
       "matId": "2_9",
       "matName": "SPW_Urban_Props",
-      "objects": 33,
-      "vertices": 16792,
-      "indices": 26070,
-      "posOffset": 12453316,
-      "nrmOffset": 12654820,
-      "uvOffset": 12856324,
-      "idxOffset": 12990660
+      "chunk": [
+        0,
+        0
+      ],
+      "bounds": [
+        -332.34,
+        12.38,
+        -325.06,
+        93.38
+      ],
+      "vertices": 1852,
+      "indices": 2790,
+      "posOffset": 12339832,
+      "nrmOffset": 12362056,
+      "uvOffset": 12384280,
+      "idxOffset": 12399096
+    },
+    {
+      "matId": "2_9",
+      "matName": "SPW_Urban_Props",
+      "chunk": [
+        0,
+        1
+      ],
+      "bounds": [
+        -388.72,
+        5.46,
+        -64.34,
+        48.14
+      ],
+      "vertices": 3256,
+      "indices": 5064,
+      "posOffset": 12410256,
+      "nrmOffset": 12449328,
+      "uvOffset": 12488400,
+      "idxOffset": 12514448
+    },
+    {
+      "matId": "2_9",
+      "matName": "SPW_Urban_Props",
+      "chunk": [
+        1,
+        0
+      ],
+      "bounds": [
+        -229.32,
+        43.3,
+        -387.26,
+        40.96
+      ],
+      "vertices": 2620,
+      "indices": 4056,
+      "posOffset": 12534704,
+      "nrmOffset": 12566144,
+      "uvOffset": 12597584,
+      "idxOffset": 12618544
+    },
+    {
+      "matId": "2_9",
+      "matName": "SPW_Urban_Props",
+      "chunk": [
+        1,
+        1
+      ],
+      "bounds": [
+        -30.04,
+        104.61,
+        -43.81,
+        36.14
+      ],
+      "vertices": 2428,
+      "indices": 3744,
+      "posOffset": 12634768,
+      "nrmOffset": 12663904,
+      "uvOffset": 12693040,
+      "idxOffset": 12712464
+    },
+    {
+      "matId": "2_9",
+      "matName": "SPW_Urban_Props",
+      "chunk": [
+        2,
+        0
+      ],
+      "bounds": [
+        246.19,
+        75.59,
+        -380.0,
+        36.16
+      ],
+      "vertices": 2428,
+      "indices": 3744,
+      "posOffset": 12727440,
+      "nrmOffset": 12756576,
+      "uvOffset": 12785712,
+      "idxOffset": 12805136
+    },
+    {
+      "matId": "2_9",
+      "matName": "SPW_Urban_Props",
+      "chunk": [
+        2,
+        1
+      ],
+      "bounds": [
+        34.48,
+        53.52,
+        -40.64,
+        19.22
+      ],
+      "vertices": 750,
+      "indices": 1230,
+      "posOffset": 12820112,
+      "nrmOffset": 12829112,
+      "uvOffset": 12838112,
+      "idxOffset": 12844112
+    },
+    {
+      "matId": "2_9",
+      "matName": "SPW_Urban_Props",
+      "chunk": [
+        2,
+        2
+      ],
+      "bounds": [
+        225.02,
+        5.52,
+        242.95,
+        2.34
+      ],
+      "vertices": 392,
+      "indices": 588,
+      "posOffset": 12849032,
+      "nrmOffset": 12853736,
+      "uvOffset": 12858440,
+      "idxOffset": 12861576
+    },
+    {
+      "matId": "2_9",
+      "matName": "SPW_Urban_Props",
+      "chunk": [
+        2,
+        3
+      ],
+      "bounds": [
+        209.89,
+        5.52,
+        260.78,
+        2.63
+      ],
+      "vertices": 392,
+      "indices": 588,
+      "posOffset": 12863928,
+      "nrmOffset": 12868632,
+      "uvOffset": 12873336,
+      "idxOffset": 12876472
+    },
+    {
+      "matId": "2_9",
+      "matName": "SPW_Urban_Props",
+      "chunk": [
+        3,
+        1
+      ],
+      "bounds": [
+        327.12,
+        27.34,
+        -237.02,
+        24.18
+      ],
+      "vertices": 1890,
+      "indices": 3090,
+      "posOffset": 12878824,
+      "nrmOffset": 12901504,
+      "uvOffset": 12924184,
+      "idxOffset": 12939304
+    },
+    {
+      "matId": "2_9",
+      "matName": "SPW_Urban_Props",
+      "chunk": [
+        3,
+        2
+      ],
+      "bounds": [
+        301.04,
+        5.52,
+        227.03,
+        5.89
+      ],
+      "vertices": 784,
+      "indices": 1176,
+      "posOffset": 12951664,
+      "nrmOffset": 12961072,
+      "uvOffset": 12970480,
+      "idxOffset": 12976752
     },
     {
       "matId": "3_12",
       "matName": "Gold",
-      "objects": 33,
-      "vertices": 1386,
-      "indices": 3564,
-      "posOffset": 13094940,
-      "nrmOffset": 13111572,
-      "uvOffset": 13128204,
-      "idxOffset": 13139292
+      "chunk": [
+        0,
+        2
+      ],
+      "bounds": [
+        -343.69,
+        5.09,
+        70.85,
+        97.44
+      ],
+      "vertices": 319,
+      "indices": 810,
+      "posOffset": 12981456,
+      "nrmOffset": 12985284,
+      "uvOffset": 12989112,
+      "idxOffset": 12991664
+    },
+    {
+      "matId": "3_12",
+      "matName": "Gold",
+      "chunk": [
+        1,
+        2
+      ],
+      "bounds": [
+        -240.28,
+        5.79,
+        77.35,
+        22.38
+      ],
+      "vertices": 111,
+      "indices": 270,
+      "posOffset": 12994904,
+      "nrmOffset": 12996236,
+      "uvOffset": 12997568,
+      "idxOffset": 12998456
+    },
+    {
+      "matId": "3_12",
+      "matName": "Gold",
+      "chunk": [
+        1,
+        3
+      ],
+      "bounds": [
+        -27.48,
+        5.84,
+        409.94,
+        51.98
+      ],
+      "vertices": 294,
+      "indices": 756,
+      "posOffset": 12999536,
+      "nrmOffset": 13003064,
+      "uvOffset": 13006592,
+      "idxOffset": 13008944
+    },
+    {
+      "matId": "3_12",
+      "matName": "Gold",
+      "chunk": [
+        2,
+        2
+      ],
+      "bounds": [
+        172.74,
+        5.84,
+        55.29,
+        49.66
+      ],
+      "vertices": 378,
+      "indices": 972,
+      "posOffset": 13011968,
+      "nrmOffset": 13016504,
+      "uvOffset": 13021040,
+      "idxOffset": 13024064
+    },
+    {
+      "matId": "3_12",
+      "matName": "Gold",
+      "chunk": [
+        2,
+        3
+      ],
+      "bounds": [
+        30.59,
+        5.84,
+        399.64,
+        40.52
+      ],
+      "vertices": 294,
+      "indices": 756,
+      "posOffset": 13027952,
+      "nrmOffset": 13031480,
+      "uvOffset": 13035008,
+      "idxOffset": 13037360
     },
     {
       "matId": "2_2",
       "matName": "FenceWood",
-      "objects": 20,
+      "chunk": [
+        0,
+        3
+      ],
+      "bounds": [
+        -316.28,
+        3.66,
+        331.88,
+        68.55
+      ],
       "vertices": 480,
       "indices": 720,
-      "posOffset": 13153548,
-      "nrmOffset": 13159308,
-      "uvOffset": 13165068,
-      "idxOffset": 13168908
+      "posOffset": 13040384,
+      "nrmOffset": 13046144,
+      "uvOffset": 13051904,
+      "idxOffset": 13055744
     },
     {
       "matId": "2_22",
       "matName": "House_2",
-      "objects": 12,
-      "vertices": 5476,
-      "indices": 13080,
-      "posOffset": 13171788,
-      "nrmOffset": 13237500,
-      "uvOffset": 13303212,
-      "idxOffset": 13347020
+      "chunk": [
+        0,
+        0
+      ],
+      "bounds": [
+        -324.49,
+        10.06,
+        -325.92,
+        101.37
+      ],
+      "vertices": 2908,
+      "indices": 6846,
+      "posOffset": 13058624,
+      "nrmOffset": 13093520,
+      "uvOffset": 13128416,
+      "idxOffset": 13151680
+    },
+    {
+      "matId": "2_22",
+      "matName": "House_2",
+      "chunk": [
+        0,
+        1
+      ],
+      "bounds": [
+        -392.69,
+        5.95,
+        -56.2,
+        10.53
+      ],
+      "vertices": 444,
+      "indices": 1092,
+      "posOffset": 13179064,
+      "nrmOffset": 13184392,
+      "uvOffset": 13189720,
+      "idxOffset": 13193272
+    },
+    {
+      "matId": "2_22",
+      "matName": "House_2",
+      "chunk": [
+        1,
+        0
+      ],
+      "bounds": [
+        -230.68,
+        9.02,
+        -373.5,
+        43.97
+      ],
+      "vertices": 1582,
+      "indices": 3354,
+      "posOffset": 13197640,
+      "nrmOffset": 13216624,
+      "uvOffset": 13235608,
+      "idxOffset": 13248264
+    },
+    {
+      "matId": "2_22",
+      "matName": "House_2",
+      "chunk": [
+        1,
+        2
+      ],
+      "bounds": [
+        -91.99,
+        5.9,
+        89.8,
+        10.53
+      ],
+      "vertices": 448,
+      "indices": 1092,
+      "posOffset": 13261680,
+      "nrmOffset": 13267056,
+      "uvOffset": 13272432,
+      "idxOffset": 13276016
     },
     {
       "matId": "2_16",
       "matName": "Greenhouse",
-      "objects": 6,
-      "vertices": 5958,
-      "indices": 18000,
-      "posOffset": 13399340,
-      "nrmOffset": 13470836,
-      "uvOffset": 13542332,
-      "idxOffset": 13589996
+      "chunk": [
+        2,
+        2
+      ],
+      "bounds": [
+        193.71,
+        6.48,
+        26.79,
+        17.12
+      ],
+      "vertices": 1970,
+      "indices": 5976,
+      "posOffset": 13280384,
+      "nrmOffset": 13304024,
+      "uvOffset": 13327664,
+      "idxOffset": 13343424
+    },
+    {
+      "matId": "2_16",
+      "matName": "Greenhouse",
+      "chunk": [
+        2,
+        3
+      ],
+      "bounds": [
+        16.12,
+        6.48,
+        408.91,
+        16.51
+      ],
+      "vertices": 3940,
+      "indices": 11952,
+      "posOffset": 13367328,
+      "nrmOffset": 13414608,
+      "uvOffset": 13461888,
+      "idxOffset": 13493408
     },
     {
       "matId": "2_27",
       "matName": "Tent_0",
-      "objects": 2,
-      "vertices": 1162,
-      "indices": 2904,
-      "posOffset": 13661996,
-      "nrmOffset": 13675940,
-      "uvOffset": 13689884,
-      "idxOffset": 13699180
+      "chunk": [
+        2,
+        0
+      ],
+      "bounds": [
+        27.38,
+        5.64,
+        -425.21,
+        6.02
+      ],
+      "vertices": 581,
+      "indices": 1452,
+      "posOffset": 13541216,
+      "nrmOffset": 13548188,
+      "uvOffset": 13555160,
+      "idxOffset": 13559808
+    },
+    {
+      "matId": "2_27",
+      "matName": "Tent_0",
+      "chunk": [
+        3,
+        0
+      ],
+      "bounds": [
+        342.55,
+        19.56,
+        -292.38,
+        4.73
+      ],
+      "vertices": 581,
+      "indices": 1452,
+      "posOffset": 13565616,
+      "nrmOffset": 13572588,
+      "uvOffset": 13579560,
+      "idxOffset": 13584208
     },
     {
       "matId": "2_12",
       "matName": "SPW_Urban_Props_Container_Color03",
-      "objects": 8,
-      "vertices": 192,
-      "indices": 288,
-      "posOffset": 13710796,
-      "nrmOffset": 13713100,
-      "uvOffset": 13715404,
-      "idxOffset": 13716940
+      "chunk": [
+        0,
+        0
+      ],
+      "bounds": [
+        -353.8,
+        10.91,
+        -332.59,
+        91.29
+      ],
+      "vertices": 75,
+      "indices": 111,
+      "posOffset": 13590016,
+      "nrmOffset": 13590916,
+      "uvOffset": 13591816,
+      "idxOffset": 13592416
+    },
+    {
+      "matId": "2_12",
+      "matName": "SPW_Urban_Props_Container_Color03",
+      "chunk": [
+        0,
+        1
+      ],
+      "bounds": [
+        -365.62,
+        10.25,
+        -240.17,
+        36.87
+      ],
+      "vertices": 71,
+      "indices": 105,
+      "posOffset": 13592860,
+      "nrmOffset": 13593712,
+      "uvOffset": 13594564,
+      "idxOffset": 13595132
+    },
+    {
+      "matId": "2_12",
+      "matName": "SPW_Urban_Props_Container_Color03",
+      "chunk": [
+        3,
+        2
+      ],
+      "bounds": [
+        261.0,
+        6.25,
+        217.13,
+        16.24
+      ],
+      "vertices": 48,
+      "indices": 72,
+      "posOffset": 13595552,
+      "nrmOffset": 13596128,
+      "uvOffset": 13596704,
+      "idxOffset": 13597088
     },
     {
       "matId": "2_17",
       "matName": "Hazard 1",
-      "objects": 14,
-      "vertices": 37422,
-      "indices": 86184,
-      "posOffset": 13718092,
-      "nrmOffset": 14167156,
-      "uvOffset": 14616220,
-      "idxOffset": 14915596
+      "chunk": [
+        0,
+        0
+      ],
+      "bounds": [
+        -381.22,
+        11.37,
+        -357.2,
+        41.7
+      ],
+      "vertices": 21294,
+      "indices": 48954,
+      "posOffset": 13597376,
+      "nrmOffset": 13852904,
+      "uvOffset": 14108432,
+      "idxOffset": 14278784
+    },
+    {
+      "matId": "2_17",
+      "matName": "Hazard 1",
+      "chunk": [
+        1,
+        0
+      ],
+      "bounds": [
+        -212.15,
+        8.75,
+        -367.04,
+        15.14
+      ],
+      "vertices": 15936,
+      "indices": 36612,
+      "posOffset": 14474600,
+      "nrmOffset": 14665832,
+      "uvOffset": 14857064,
+      "idxOffset": 14984552
     },
     {
       "matId": "2_13",
       "matName": "SPW_Urban_Road Props_01",
-      "objects": 3,
+      "chunk": [
+        3,
+        3
+      ],
+      "bounds": [
+        303.19,
+        5.77,
+        290.57,
+        41.67
+      ],
       "vertices": 480,
       "indices": 792,
-      "posOffset": 15260332,
-      "nrmOffset": 15266092,
-      "uvOffset": 15271852,
-      "idxOffset": 15275692
+      "posOffset": 15131000,
+      "nrmOffset": 15136760,
+      "uvOffset": 15142520,
+      "idxOffset": 15146360
     },
     {
       "matId": "2_15",
       "matName": "Fastfood",
-      "objects": 3,
-      "vertices": 6517,
-      "indices": 13044,
-      "posOffset": 15278860,
-      "nrmOffset": 15357064,
-      "uvOffset": 15435268,
-      "idxOffset": 15487404
+      "chunk": [
+        0,
+        2
+      ],
+      "bounds": [
+        -277.55,
+        5.91,
+        234.81,
+        23.53
+      ],
+      "vertices": 4299,
+      "indices": 8466,
+      "posOffset": 15149528,
+      "nrmOffset": 15201116,
+      "uvOffset": 15252704,
+      "idxOffset": 15287096
+    },
+    {
+      "matId": "2_15",
+      "matName": "Fastfood",
+      "chunk": [
+        2,
+        2
+      ],
+      "bounds": [
+        76.55,
+        7.43,
+        18.81,
+        19.08
+      ],
+      "vertices": 2074,
+      "indices": 4047,
+      "posOffset": 15320960,
+      "nrmOffset": 15345848,
+      "uvOffset": 15370736,
+      "idxOffset": 15387328
     },
     {
       "matId": "3_35",
       "matName": "lightmetal",
-      "objects": 4,
-      "vertices": 96,
-      "indices": 144,
-      "posOffset": 15539580,
-      "nrmOffset": 15540732,
-      "uvOffset": 15541884,
-      "idxOffset": 15542652
+      "chunk": [
+        2,
+        1
+      ],
+      "bounds": [
+        80.77,
+        5.67,
+        -39.97,
+        20.9
+      ],
+      "vertices": 48,
+      "indices": 72,
+      "posOffset": 15403516,
+      "nrmOffset": 15404092,
+      "uvOffset": 15404668,
+      "idxOffset": 15405052
+    },
+    {
+      "matId": "3_35",
+      "matName": "lightmetal",
+      "chunk": [
+        2,
+        2
+      ],
+      "bounds": [
+        53.04,
+        5.67,
+        23.85,
+        20.9
+      ],
+      "vertices": 48,
+      "indices": 72,
+      "posOffset": 15405340,
+      "nrmOffset": 15405916,
+      "uvOffset": 15406492,
+      "idxOffset": 15406876
     },
     {
       "matId": "2_28",
       "matName": "Tent_1",
-      "objects": 3,
-      "vertices": 1755,
-      "indices": 4356,
-      "posOffset": 15543228,
-      "nrmOffset": 15564288,
-      "uvOffset": 15585348,
-      "idxOffset": 15599388
+      "chunk": [
+        2,
+        0
+      ],
+      "bounds": [
+        29.48,
+        5.67,
+        -434.94,
+        6.69
+      ],
+      "vertices": 1170,
+      "indices": 2904,
+      "posOffset": 15407164,
+      "nrmOffset": 15421204,
+      "uvOffset": 15435244,
+      "idxOffset": 15444604
+    },
+    {
+      "matId": "2_28",
+      "matName": "Tent_1",
+      "chunk": [
+        3,
+        0
+      ],
+      "bounds": [
+        347.29,
+        19.58,
+        -304.25,
+        6.54
+      ],
+      "vertices": 585,
+      "indices": 1452,
+      "posOffset": 15456220,
+      "nrmOffset": 15463240,
+      "uvOffset": 15470260,
+      "idxOffset": 15474940
     },
     {
       "matId": "2_24",
       "matName": "Plane",
-      "objects": 6,
-      "vertices": 22934,
-      "indices": 53418,
-      "posOffset": 15616812,
-      "nrmOffset": 15892020,
-      "uvOffset": 16167228,
-      "idxOffset": 16350700
+      "chunk": [
+        1,
+        1
+      ],
+      "bounds": [
+        -140.0,
+        123.6,
+        -82.82,
+        49.09
+      ],
+      "vertices": 7202,
+      "indices": 15456,
+      "posOffset": 15480748,
+      "nrmOffset": 15567172,
+      "uvOffset": 15653596,
+      "idxOffset": 15711212
+    },
+    {
+      "matId": "2_24",
+      "matName": "Plane",
+      "chunk": [
+        2,
+        0
+      ],
+      "bounds": [
+        208.1,
+        31.3,
+        -330.26,
+        55.47
+      ],
+      "vertices": 15508,
+      "indices": 37560,
+      "posOffset": 15773036,
+      "nrmOffset": 15959132,
+      "uvOffset": 16145228,
+      "idxOffset": 16269292
     },
     {
       "matId": "2_8",
       "matName": "SPW_Urban_Bldg_Gas Station_Color01",
-      "objects": 2,
-      "vertices": 3996,
-      "indices": 6312,
-      "posOffset": 16564372,
-      "nrmOffset": 16612324,
-      "uvOffset": 16660276,
-      "idxOffset": 16692244
+      "chunk": [
+        0,
+        2
+      ],
+      "bounds": [
+        -329.51,
+        5.68,
+        168.16,
+        11.17
+      ],
+      "vertices": 1998,
+      "indices": 3156,
+      "posOffset": 16419532,
+      "nrmOffset": 16443508,
+      "uvOffset": 16467484,
+      "idxOffset": 16483468
+    },
+    {
+      "matId": "2_8",
+      "matName": "SPW_Urban_Bldg_Gas Station_Color01",
+      "chunk": [
+        3,
+        1
+      ],
+      "bounds": [
+        371.5,
+        7.21,
+        -40.38,
+        11.17
+      ],
+      "vertices": 1998,
+      "indices": 3156,
+      "posOffset": 16496092,
+      "nrmOffset": 16520068,
+      "uvOffset": 16544044,
+      "idxOffset": 16560028
     },
     {
       "matId": "2_25",
       "matName": "SStore_0",
-      "objects": 1,
-      "vertices": 3692,
-      "indices": 7149,
-      "posOffset": 16717492,
-      "nrmOffset": 16761796,
-      "uvOffset": 16806100,
-      "idxOffset": 16835636
+      "chunk": [
+        2,
+        2
+      ],
+      "bounds": [
+        241.91,
+        5.18,
+        240.13,
+        50.6
+      ],
+      "vertices": 249,
+      "indices": 405,
+      "posOffset": 16572652,
+      "nrmOffset": 16575640,
+      "uvOffset": 16578628,
+      "idxOffset": 16580620
+    },
+    {
+      "matId": "2_25",
+      "matName": "SStore_0",
+      "chunk": [
+        2,
+        3
+      ],
+      "bounds": [
+        231.04,
+        5.2,
+        281.74,
+        61.59
+      ],
+      "vertices": 1464,
+      "indices": 2664,
+      "posOffset": 16582240,
+      "nrmOffset": 16599808,
+      "uvOffset": 16617376,
+      "idxOffset": 16629088
+    },
+    {
+      "matId": "2_25",
+      "matName": "SStore_0",
+      "chunk": [
+        3,
+        2
+      ],
+      "bounds": [
+        271.61,
+        5.18,
+        223.69,
+        63.28
+      ],
+      "vertices": 849,
+      "indices": 1509,
+      "posOffset": 16639744,
+      "nrmOffset": 16649932,
+      "uvOffset": 16660120,
+      "idxOffset": 16666912
+    },
+    {
+      "matId": "2_25",
+      "matName": "SStore_0",
+      "chunk": [
+        3,
+        3
+      ],
+      "bounds": [
+        271.61,
+        5.92,
+        276.51,
+        66.25
+      ],
+      "vertices": 1234,
+      "indices": 2505,
+      "posOffset": 16672948,
+      "nrmOffset": 16687756,
+      "uvOffset": 16702564,
+      "idxOffset": 16712436
     },
     {
       "matId": "2_4",
       "matName": "Building_Stadium",
-      "objects": 1,
+      "chunk": [
+        1,
+        1
+      ],
+      "bounds": [
+        -136.49,
+        20.47,
+        -92.33,
+        87.44
+      ],
       "vertices": 12521,
-      "indices": 20004,
-      "posOffset": 16864232,
-      "nrmOffset": 17014484,
-      "uvOffset": 17164736,
-      "idxOffset": 17264904
+      "indices": 19962,
+      "posOffset": 16722456,
+      "nrmOffset": 16872708,
+      "uvOffset": 17022960,
+      "idxOffset": 17123128
     },
     {
       "matId": "2_3",
       "matName": "SPW_Urban_Airport 1",
-      "objects": 3,
-      "vertices": 1191,
-      "indices": 2052,
-      "posOffset": 17344920,
-      "nrmOffset": 17359212,
-      "uvOffset": 17373504,
-      "idxOffset": 17383032
+      "chunk": [
+        0,
+        0
+      ],
+      "bounds": [
+        -383.65,
+        15.31,
+        -410.02,
+        17.34
+      ],
+      "vertices": 376,
+      "indices": 654,
+      "posOffset": 17202976,
+      "nrmOffset": 17207488,
+      "uvOffset": 17212000,
+      "idxOffset": 17215008
+    },
+    {
+      "matId": "2_3",
+      "matName": "SPW_Urban_Airport 1",
+      "chunk": [
+        0,
+        1
+      ],
+      "bounds": [
+        -380.13,
+        14.05,
+        -238.21,
+        28.62
+      ],
+      "vertices": 755,
+      "indices": 1311,
+      "posOffset": 17217624,
+      "nrmOffset": 17226684,
+      "uvOffset": 17235744,
+      "idxOffset": 17241784
     },
     {
       "matId": "2_6",
       "matName": "Props_RoofProps",
-      "objects": 1,
+      "chunk": [
+        2,
+        1
+      ],
+      "bounds": [
+        62.17,
+        64.65,
+        -24.06,
+        12.53
+      ],
       "vertices": 612,
       "indices": 894,
-      "posOffset": 17391240,
-      "nrmOffset": 17398584,
-      "uvOffset": 17405928,
-      "idxOffset": 17410824
+      "posOffset": 17247028,
+      "nrmOffset": 17254372,
+      "uvOffset": 17261716,
+      "idxOffset": 17266612
     },
     {
       "matId": "2_7",
       "matName": "Props_TrafficProps",
-      "objects": 2,
+      "chunk": [
+        0,
+        3
+      ],
+      "bounds": [
+        -333.84,
+        3.89,
+        353.13,
+        8.87
+      ],
       "vertices": 120,
       "indices": 192,
-      "posOffset": 17414400,
-      "nrmOffset": 17415840,
-      "uvOffset": 17417280,
-      "idxOffset": 17418240
+      "posOffset": 17270188,
+      "nrmOffset": 17271628,
+      "uvOffset": 17273068,
+      "idxOffset": 17274028
     },
     {
       "matId": "2_23",
       "matName": "Pizzeria",
-      "objects": 1,
-      "vertices": 2653,
-      "indices": 4998,
-      "posOffset": 17419008,
-      "nrmOffset": 17450844,
-      "uvOffset": 17482680,
-      "idxOffset": 17503904
+      "chunk": [
+        2,
+        1
+      ],
+      "bounds": [
+        48.78,
+        5.4,
+        -94.72,
+        28.36
+      ],
+      "vertices": 2588,
+      "indices": 4794,
+      "posOffset": 17274796,
+      "nrmOffset": 17305852,
+      "uvOffset": 17336908,
+      "idxOffset": 17357612
     }
   ],
   "pois": [

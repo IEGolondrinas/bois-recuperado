@@ -9,6 +9,7 @@ const app = express();
 const PORT = 3000;
 const HOST = '0.0.0.0';
 
+app.use('/map', express.static(path.join(__dirname, 'public', 'map'), { maxAge: '1d', etag: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/', (_req, res) => {
