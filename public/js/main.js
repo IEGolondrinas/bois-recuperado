@@ -1,8 +1,14 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createTerrainAndWater } from './terrain.js';
 import { createWorld } from './world.js';
 import { createSkyAndLighting } from './atmosphere.js';
 import { createNightLights } from './nightlights.js';
+import { createWeatherSystem } from './weather.js';
+import { createMinimap } from './minimap.js';
 import { QUALITY_PRESETS, createTelemetrySystem } from './telemetry.js';
 
 const view = document.getElementById('view');
@@ -23,6 +29,7 @@ const btnLayerStruct = document.getElementById('layer-struct');
 const btnLayerTrees = document.getElementById('layer-trees');
 const btnLayerWater = document.getElementById('layer-water');
 const lightButtons = document.querySelectorAll('[data-light]');
+const weatherButtons = document.querySelectorAll('[data-weather]');
 
 const hudFpsDot = document.getElementById('hud-fps-dot');
 const hudFpsText = document.getElementById('hud-fps-text');
@@ -42,32 +49,49 @@ const btnAutoAdapt = document.getElementById('btn-auto-adapt');
 const btnCopyReport = document.getElementById('btn-copy-report');
 const perfToastEl = document.getElementById('perf-toast');
 
-// Detect software WebGL rasterizers to adjust pixel ratio & frame pacing cleanly
-function detectSoftwareGl(renderer) {
+const minimapCanvas = document.getElementById('minimap-canvas');
+const minimapTooltip = document.getElementById('minimap-tooltip');
+const minimapZoomIn = document.getElementById('minimap-zoom-in');
+const minimapZoomOut = document.getElementById('minimap-zoom-out');
+const minimapModeBtn = document.getElementById('minimap-mode');
+
+// Detect software WebGL rasterizers and integrated laptop GPUs
+function getRawGpuString(renderer) {
   try {
     const gl = renderer.getContext();
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-    const str = dbg
-      ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)
-      : gl.getParameter(gl.RENDERER);
-    return /SwiftShader|llvmpipe|Software|ANGLE.*WARP/i.test(String(str || ''));
+    return String(
+      dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || ''
+    );
   } catch {
-    return false;
+    return '';
   }
+}
+
+function detectSoftwareGl(gpuStr) {
+  return /SwiftShader|llvmpipe|Software|ANGLE.*WARP/i.test(gpuStr);
+}
+
+function detectIntegratedGpu(gpuStr) {
+  if (/RTX|GTX|RX\s?\d|Radeon Pro|Quadro|Arc\sA\d/i.test(gpuStr)) return false;
+  return /Radeon\(TM\) Graphics|Radeon.*Vega|Intel.*(UHD|Iris|HD Graphics|Xe)|Apple M\d|Mali|Adreno/i.test(gpuStr);
 }
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 });
-const isSoftwareGl = detectSoftwareGl(renderer);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1 : 1.25));
+const rawGpuStr = getRawGpuString(renderer);
+const isSoftwareGl = detectSoftwareGl(rawGpuStr);
+const isIntegratedGpu = !isSoftwareGl && detectIntegratedGpu(rawGpuStr);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl || isIntegratedGpu ? 1 : 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = isIntegratedGpu ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.info.autoReset = false;
 view.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -76,7 +100,27 @@ camera.rotation.order = 'YXZ';
 
 const atmosphere = createSkyAndLighting(scene, renderer, isSoftwareGl);
 
-const PERF_STORAGE_KEY = 'bois_perf_v1';
+// HDR Post-processing pipeline (activated exclusively in Ultra preset)
+const bloomTarget = new THREE.WebGLRenderTarget(
+  Math.max(1, Math.floor(window.innerWidth * renderer.getPixelRatio())),
+  Math.max(1, Math.floor(window.innerHeight * renderer.getPixelRatio())),
+  { type: THREE.HalfFloatType }
+);
+const composer = new EffectComposer(renderer, bloomTarget);
+const renderPass = new RenderPass(scene, camera);
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.28,
+  0.55,
+  0.9
+);
+const outputPass = new OutputPass();
+composer.addPass(renderPass);
+composer.addPass(bloomPass);
+composer.addPass(outputPass);
+let usePostBloom = false;
+
+const PERF_STORAGE_KEY = 'bois_perf_v2';
 function loadPerfPrefs() {
   try {
     const raw = localStorage.getItem(PERF_STORAGE_KEY);
@@ -101,7 +145,7 @@ const savedPrefs = loadPerfPrefs();
 let currentPresetKey =
   savedPrefs?.preset && QUALITY_PRESETS[savedPrefs.preset]
     ? savedPrefs.preset
-    : isSoftwareGl
+    : isSoftwareGl || isIntegratedGpu
       ? 'eco'
       : 'balanced';
 let fpsCap =
@@ -110,6 +154,7 @@ let fpsCap =
     : QUALITY_PRESETS[currentPresetKey].defaultFpsCap;
 let autoAdapt = typeof savedPrefs?.autoAdapt === 'boolean' ? savedPrefs.autoAdapt : true;
 let activeLightKey = 'day';
+let activeWeather = 'clear';
 let toastTimeout = null;
 
 function showPerfToast(msg) {
@@ -143,10 +188,24 @@ function applyQualityPreset(key, { resetCap = true, fromAuto = false } = {}) {
   currentPresetKey = p.id;
   if (resetCap) fpsCap = p.defaultFpsCap;
 
-  const dpr = Math.min(window.devicePixelRatio || 1, isSoftwareGl ? Math.min(1, p.maxDpr) : p.maxDpr);
+  const maxDprCap = isSoftwareGl || (isIntegratedGpu && p.id !== 'ultra')
+    ? Math.min(1.0, p.maxDpr)
+    : p.maxDpr;
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDprCap);
   renderer.setPixelRatio(dpr);
   renderer.setSize(window.innerWidth, window.innerHeight);
+  usePostBloom = Boolean(p.postBloom);
+  if (usePostBloom) {
+    composer.setPixelRatio(dpr);
+    composer.setSize(window.innerWidth, window.innerHeight);
+  }
 
+  const desiredShadowType = isIntegratedGpu && p.id !== 'ultra'
+    ? THREE.PCFShadowMap
+    : THREE.PCFSoftShadowMap;
+  if (renderer.shadowMap.type !== desiredShadowType) {
+    renderer.shadowMap.type = desiredShadowType;
+  }
   renderer.shadowMap.enabled = p.shadows;
   renderer.shadowMap.autoUpdate = !p.shadowSmartCache;
   if (p.shadows) {
@@ -157,9 +216,13 @@ function applyQualityPreset(key, { resetCap = true, fromAuto = false } = {}) {
   camera.updateProjectionMatrix();
 
   atmosphere.setQuality(p);
-  if (worldApi) worldApi.setTreeShadows(p.treeShadows);
-  if (terrainApi) terrainApi.setWaterShadows(p.waterShadows);
+  if (worldApi) {
+    worldApi.setQuality(p);
+    worldApi.updateLod(playerPos);
+  }
+  if (terrainApi) terrainApi.setQuality(p);
   if (nightApi) nightApi.setAllowShadows(p.nightShadows);
+  if (weatherApi) weatherApi.setDensity(p.weatherDensity ?? 0.72, Boolean(p.weatherSplashes));
 
   telemetry.setConfig({ preset: currentPresetKey, cap: fpsCap, auto: autoAdapt });
   if (!fromAuto) telemetry.resetAutoAdaptTimer();
@@ -180,6 +243,10 @@ let activeDrag = false;
 let lastPointerX = 0;
 let lastPointerY = 0;
 let worldReady = false;
+let lastActivityAt = performance.now();
+function markActive() {
+  lastActivityAt = performance.now();
+}
 
 const keys = Object.create(null);
 const forwardVec = new THREE.Vector3();
@@ -189,6 +256,8 @@ const moveVec = new THREE.Vector3();
 let worldApi = null;
 let terrainApi = null;
 let nightApi = null;
+let weatherApi = null;
+let minimapApi = null;
 let manifestData = null;
 
 function setProgress(pct, text) {
@@ -223,6 +292,30 @@ function teleportToPoi(poi) {
     pitch = -0.08;
   }
   isGrounded = !flyMode;
+  if (worldApi) worldApi.updateLod(playerPos);
+  if (minimapApi) minimapApi.forceRedraw();
+}
+
+function teleportToCoords(wx, wz) {
+  if (!worldReady) return;
+  const approxY = terrainApi.groundAt(wx, wz);
+  const surfaceY = Math.max(
+    manifestData.terrain.waterLevel - 0.35,
+    worldApi.sampleSurfaceAt(wx, wz, approxY + 6.0)
+  );
+  playerPos.set(wx, surfaceY + (flyMode ? 14 : 1.72), wz);
+  if (!flyMode) {
+    worldApi.resolveCollisions(playerPos, surfaceY, 0.38);
+    const cleanGround = Math.max(
+      manifestData.terrain.waterLevel - 0.35,
+      worldApi.sampleSurfaceAt(playerPos.x, playerPos.z, surfaceY + 1.0)
+    );
+    playerPos.y = cleanGround + 1.72;
+  }
+  playerVel.set(0, 0, 0);
+  isGrounded = !flyMode;
+  if (worldApi) worldApi.updateLod(playerPos);
+  if (minimapApi) minimapApi.forceRedraw();
 }
 
 function buildPoiButtons(pois) {
@@ -254,12 +347,48 @@ async function initWorld() {
     scene.add(terrainApi.terrainMesh);
     scene.add(terrainApi.waterMesh);
 
-    setProgress(70, 'Cargando edificios, puentes y 6,982 árboles...');
-    worldApi = await createWorld(renderer, manifestData, terrainApi.groundAt);
+    setProgress(70, 'Cargando edificios, puentes, flora, fauna y 6,982 árboles...');
+    worldApi = await createWorld(renderer, manifestData, terrainApi.groundAt, {
+      splatRgbImage: terrainApi.splatRgbImage,
+      splatRoadImage: terrainApi.splatRoadImage,
+    });
     scene.add(worldApi.structuresGroup);
     scene.add(worldApi.treesGroup);
+    scene.add(worldApi.ambientGroup);
 
     nightApi = createNightLights(scene, worldApi.streetlamps);
+    weatherApi = createWeatherSystem(
+      scene,
+      renderer,
+      terrainApi.groundAt,
+      manifestData.terrain.waterLevel
+    );
+    weatherApi.setWeather(activeWeather);
+
+    minimapApi = createMinimap({
+      canvas: minimapCanvas,
+      tooltipEl: minimapTooltip,
+      zoomInBtn: minimapZoomIn,
+      zoomOutBtn: minimapZoomOut,
+      modeBtn: minimapModeBtn,
+      terrainMeta: manifestData.terrain,
+      groundAt: terrainApi.groundAt,
+      splatRgbImage: terrainApi.splatRgbImage,
+      splatRoadImage: terrainApi.splatRoadImage,
+      pois: manifestData.pois,
+      onInteract: markActive,
+      onSelectPoi: (poi, idx) => {
+        if (!worldReady) return;
+        const buttons = poiListEl.querySelectorAll('.poi-btn');
+        buttons.forEach((b, bIdx) => b.classList.toggle('active', bIdx === idx));
+        teleportToPoi(poi);
+      },
+      onSelectPoint: (wx, wz) => {
+        if (!worldReady) return;
+        poiListEl.querySelectorAll('.poi-btn').forEach((b) => b.classList.remove('active'));
+        teleportToCoords(wx, wz);
+      },
+    });
 
     // Spawn cleanly in Big City overlooking downtown and pre-compile all GPU shaders
     teleportToPoi(manifestData.pois[0]);
@@ -287,10 +416,15 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  if (usePostBloom) {
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(window.innerWidth, window.innerHeight);
+  }
 });
 
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  markActive();
   if (e.code === 'KeyV' && worldReady) {
     flyMode = !flyMode;
     playerVel.set(0, 0, 0);
@@ -333,9 +467,11 @@ document.addEventListener('pointerlockerror', () => {
 
 document.addEventListener('mousemove', (e) => {
   if (pointerLocked) {
+    markActive();
     yaw -= e.movementX * 0.0022;
     pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.0022, -1.48, 1.48);
   } else if (activeDrag) {
+    markActive();
     const dx = e.clientX - lastPointerX;
     const dy = e.clientY - lastPointerY;
     lastPointerX = e.clientX;
@@ -346,6 +482,7 @@ document.addEventListener('mousemove', (e) => {
 });
 
 renderer.domElement.addEventListener('mousedown', (e) => {
+  markActive();
   if (!worldReady) return;
   if (!dragLookActive && startModal.classList.contains('hidden')) {
     requestFpsLock();
@@ -360,9 +497,13 @@ window.addEventListener('mouseup', () => {
   activeDrag = false;
 });
 
+window.addEventListener('click', markActive, { passive: true });
+window.addEventListener('wheel', markActive, { passive: true });
+
 renderer.domElement.addEventListener(
   'touchstart',
   (e) => {
+    markActive();
     if (!worldReady || e.touches.length === 0) return;
     activeDrag = true;
     lastPointerX = e.touches[0].clientX;
@@ -374,6 +515,7 @@ renderer.domElement.addEventListener(
 renderer.domElement.addEventListener(
   'touchmove',
   (e) => {
+    markActive();
     if (!activeDrag || e.touches.length === 0) return;
     const dx = e.touches[0].clientX - lastPointerX;
     const dy = e.touches[0].clientY - lastPointerY;
@@ -429,6 +571,20 @@ lightButtons.forEach((btn) => {
     activeLightKey = btn.dataset.light || 'day';
     atmosphere.applyPreset(activeLightKey);
     renderer.shadowMap.needsUpdate = true;
+    telemetry.logEvent('light', activeLightKey);
+  });
+});
+
+weatherButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    markActive();
+    weatherButtons.forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeWeather = btn.dataset.weather || 'clear';
+    if (weatherApi) weatherApi.setWeather(activeWeather);
+    atmosphere.setWeather(activeWeather);
+    renderer.shadowMap.needsUpdate = true;
+    telemetry.logEvent('weather', activeWeather);
   });
 });
 
@@ -464,6 +620,7 @@ qualityButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     const key = btn.dataset.preset;
     applyQualityPreset(key, { resetCap: true });
+    telemetry.logEvent('preset', key);
     showPerfToast(`Perfil aplicado: ${QUALITY_PRESETS[key].label}`);
   });
 });
@@ -488,14 +645,53 @@ btnAutoAdapt.addEventListener('click', () => {
 });
 
 btnCopyReport.addEventListener('click', async () => {
+  const groundY = worldReady && terrainApi ? terrainApi.groundAt(playerPos.x, playerPos.z) : 0;
+  const surfaceY = worldReady && worldApi
+    ? worldApi.sampleSurfaceAt(playerPos.x, playerPos.z, playerPos.y)
+    : groundY;
+  const yawNorm = (((-yaw * 180) / Math.PI) % 360 + 360) % 360;
+  const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  const facing = cardinals[Math.round(yawNorm / 45) % 8];
+
+  let nearestPoi = null;
+  let nearestDist = Infinity;
+  if (manifestData?.pois) {
+    for (const poi of manifestData.pois) {
+      const d = Math.hypot(poi.x - playerPos.x, poi.z - playerPos.z);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearestPoi = poi.label;
+      }
+    }
+  }
+
   const report = telemetry.buildReport({
+    gpuTier: isSoftwareGl ? 'software' : isIntegratedGpu ? 'integrated' : 'discrete',
+    viewportCss: `${window.innerWidth}x${window.innerHeight}`,
+    devicePixelRatio: Number((window.devicePixelRatio || 1).toFixed(2)),
+    shadowMapType: renderer.shadowMap.type === THREE.PCFSoftShadowMap ? 'PCFSoft' : 'PCF',
+    sessionTimeSec: Number(elapsed.toFixed(1)),
     lightPreset: activeLightKey,
+    weather: activeWeather,
     flyMode,
     worldReady,
+    layers: {
+      structures: worldApi ? worldApi.structuresGroup.visible : true,
+      trees: worldApi ? worldApi.treesGroup.visible : true,
+      water: terrainApi ? terrainApi.waterMesh.visible : true,
+    },
     pos: {
       x: Number(playerPos.x.toFixed(1)),
       y: Number(playerPos.y.toFixed(1)),
       z: Number(playerPos.z.toFixed(1)),
+      yawDeg: Number(yawNorm.toFixed(1)),
+      pitchDeg: Number(((pitch * 180) / Math.PI).toFixed(1)),
+      facing,
+      terrainGroundY: Number(groundY.toFixed(2)),
+      walkableSurfaceY: Number(surfaceY.toFixed(2)),
+      heightAboveGround: Number((playerPos.y - surfaceY).toFixed(2)),
+      nearestPoi,
+      distToNearestPoiM: Number.isFinite(nearestDist) ? Number(nearestDist.toFixed(1)) : null,
     },
   });
   try {
@@ -520,6 +716,7 @@ let lastRenderTime = 0;
 let elapsed = 0;
 let hudTimer = 0;
 let perfUiTimer = 0;
+let lodTimer = 0;
 
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
@@ -577,7 +774,7 @@ function updatePlayer(dt) {
         playerPos.z = THREE.MathUtils.clamp(playerPos.z + sz, -580, 580);
         worldApi.resolveCollisions(playerPos, footYPre, 0.38);
       }
-    } else {
+    } else if (!isGrounded) {
       worldApi.resolveCollisions(playerPos, footYPre, 0.38);
     }
 
@@ -618,11 +815,13 @@ function updatePlayer(dt) {
   }
 }
 
-function updateTelemetryUi() {
+function updateTelemetryUi(isIdleCooling = false) {
   const s = telemetry.getSnapshot();
   const fpsStr = s.fps > 0 ? s.fps.toFixed(0) : '--';
   const lowStr = s.low1Fps > 0 ? s.low1Fps.toFixed(0) : '--';
-  hudFpsText.textContent = s.fps > 0 ? `${fpsStr} FPS · ${s.avgMs.toFixed(0)}ms` : 'Cargando...';
+  hudFpsText.textContent = s.fps > 0
+    ? (isIdleCooling ? `Reposo · ${fpsStr} FPS` : `${fpsStr} FPS · ${s.avgMs.toFixed(0)}ms`)
+    : 'Cargando...';
 
   hudFpsDot.classList.remove('warn', 'bad');
   if (s.fps > 0 && (s.stutters10s >= 3 || s.fps < 24)) {
@@ -642,9 +841,10 @@ function updateTelemetryUi() {
     statResEl.textContent = `${s.width}×${s.height} · DPR ${s.dpr.toFixed(2)} · ${s.causeHint}`;
     statGpuEl.textContent = `GPU: ${s.gpuName}`;
 
-    perfThermalEl.textContent = s.thermalState;
-    perfThermalEl.classList.remove('warm', 'hot');
-    if (s.thermalState === 'Carga Alta') perfThermalEl.classList.add('hot');
+    perfThermalEl.textContent = isIdleCooling ? 'Helado (Reposo)' : s.thermalState;
+    perfThermalEl.classList.remove('warm', 'hot', 'ice');
+    if (isIdleCooling || s.thermalState === 'Helado') perfThermalEl.classList.add('ice');
+    else if (s.thermalState === 'Carga Alta') perfThermalEl.classList.add('hot');
     else if (s.thermalState === 'Moderado') perfThermalEl.classList.add('warm');
 
     telemetry.drawSparkline();
@@ -660,9 +860,29 @@ function tick(now) {
 
   if (document.hidden) return;
 
-  if (fpsCap > 0 && lastRenderTime > 0) {
-    const minInterval = 1000 / fpsCap;
-    if (now - lastRenderTime < minInterval - 1.5) {
+  const preset = QUALITY_PRESETS[currentPresetKey];
+  const anyMoveKey =
+    keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD ||
+    keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight ||
+    keys.Space || keys.KeyE || keys.KeyC || keys.KeyQ;
+  if (anyMoveKey) markActive();
+
+  const isIdleCooling =
+    worldReady &&
+    preset.idleFps > 0 &&
+    !anyMoveKey &&
+    !activeDrag &&
+    (isGrounded || flyMode) &&
+    now - lastActivityAt > 1100;
+
+  const effectiveCap = isIdleCooling
+    ? (fpsCap > 0 ? Math.min(fpsCap, preset.idleFps) : preset.idleFps)
+    : fpsCap;
+
+  if (effectiveCap > 0 && lastRenderTime > 0) {
+    const minInterval = 1000 / effectiveCap;
+    const jitterSlack = Math.min(6.0, minInterval * 0.22);
+    if (now - lastRenderTime < minInterval - jitterSlack) {
       return;
     }
   }
@@ -680,13 +900,23 @@ function tick(now) {
   camera.rotation.y = yaw;
   camera.rotation.x = pitch;
 
-  if (terrainApi) terrainApi.updateWater(dt, elapsed);
-  if (worldApi) worldApi.updateTrees(elapsed);
+  const nightFactor = atmosphere.getNightFactor();
+  if (terrainApi) terrainApi.updateWater(dt, elapsed, atmosphere.getSunDir());
+  if (worldApi) {
+    worldApi.updateAmbient(elapsed, playerPos, nightFactor);
+    lodTimer += dt;
+    if (lodTimer >= 0.2) {
+      lodTimer = 0;
+      worldApi.updateLod(playerPos);
+    }
+  }
   const shadowNeeded = atmosphere.updateAtmosphere(elapsed, playerPos);
-  if (shadowNeeded && QUALITY_PRESETS[currentPresetKey].shadowSmartCache) {
+  if (shadowNeeded && preset.shadowSmartCache) {
     renderer.shadowMap.needsUpdate = true;
   }
-  if (nightApi) nightApi.updateNightLights(elapsed, playerPos, atmosphere.getNightFactor());
+  if (nightApi) nightApi.updateNightLights(elapsed, playerPos, nightFactor);
+  if (weatherApi) weatherApi.update(elapsed, playerPos, nightFactor);
+  if (minimapApi) minimapApi.update(now, playerPos, yaw);
 
   const simDone = performance.now();
 
@@ -696,10 +926,17 @@ function tick(now) {
     coordsEl.textContent = `X ${playerPos.x.toFixed(0)} · Z ${playerPos.z.toFixed(0)} · Alt ${playerPos.y.toFixed(1)} m`;
   }
 
-  renderer.render(scene, camera);
+  renderer.info.reset();
+  if (usePostBloom) {
+    bloomPass.strength = nightFactor > 0.3 ? 0.56 : 0.26;
+    bloomPass.threshold = nightFactor > 0.3 ? 0.72 : 0.9;
+    composer.render();
+  } else {
+    renderer.render(scene, camera);
+  }
 
   const frameEnd = performance.now();
-  if (worldReady) {
+  if (worldReady && !isIdleCooling) {
     telemetry.recordFrame({
       wallMs,
       cpuMs: frameEnd - frameStart,
@@ -710,9 +947,9 @@ function tick(now) {
   }
 
   perfUiTimer += dt;
-  if (perfUiTimer >= 0.25) {
+  if (perfUiTimer >= (preset.id === 'cold' ? 0.45 : 0.25)) {
     perfUiTimer = 0;
-    updateTelemetryUi();
+    updateTelemetryUi(isIdleCooling);
   }
 }
 

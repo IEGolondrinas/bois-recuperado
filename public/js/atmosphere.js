@@ -3,21 +3,21 @@ import * as THREE from 'three';
 export const LIGHTING_PRESETS = {
   day: {
     label: 'Día',
-    sunElevation: 32,
+    sunElevation: 34,
     sunAzimuth: 132,
-    skyTop: 0x1b57a6,
-    skyHorizon: 0x99cbe8,
-    fogColor: 0x9ecae4,
-    fogDensity: 0.00055,
-    sunColor: 0xfff5e3,
-    sunIntensity: 3.55,
-    hemiSky: 0x70afea,
-    hemiGround: 0x3b4432,
-    hemiIntensity: 0.48,
-    rimColor: 0x7cb0e8,
-    rimIntensity: 0.18,
-    envIntensity: 0.34,
-    exposure: 1.08,
+    skyTop: 0x1552a8,
+    skyHorizon: 0xa3d1eb,
+    fogColor: 0xa3cde6,
+    fogDensity: 0.00050,
+    sunColor: 0xfff4e0,
+    sunIntensity: 3.45,
+    hemiSky: 0x76b4ed,
+    hemiGround: 0x4b593c,
+    hemiIntensity: 0.56,
+    rimColor: 0x7db2eb,
+    rimIntensity: 0.22,
+    envIntensity: 0.40,
+    exposure: 1.07,
     cloudTint: 0xffffff,
     nightFactor: 0.0,
   },
@@ -144,7 +144,8 @@ function createOutdoorEnvTexture(renderer) {
 }
 
 export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
-  scene.environment = createOutdoorEnvTexture(renderer);
+  const envTex = createOutdoorEnvTexture(renderer);
+  scene.environment = envTex;
 
   const sunDir = new THREE.Vector3(0.4, 0.7, 0.5).normalize();
   const skyUniforms = {
@@ -155,6 +156,8 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
     uCloudTint: { value: new THREE.Color(LIGHTING_PRESETS.day.cloudTint) },
     uTime: { value: 0 },
     uNightFactor: { value: 0 },
+    uSkyClouds: { value: 1.0 },
+    uSkyQuality: { value: 1.0 },
   };
 
   const skyMat = new THREE.ShaderMaterial({
@@ -178,6 +181,8 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
       uniform vec3 uCloudTint;
       uniform float uTime;
       uniform float uNightFactor;
+      uniform float uSkyClouds;
+      uniform float uSkyQuality;
       varying vec3 vWorldDir;
 
       float hash(vec2 p) {
@@ -208,6 +213,17 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
         return v;
       }
 
+      float fbmUltra(vec2 p) {
+        float v = 0.0;
+        float a = 0.52;
+        for (int i = 0; i < 6; i++) {
+          v += a * noise(p);
+          p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.04;
+          a *= 0.49;
+        }
+        return v;
+      }
+
       float starLayer(vec2 uv, float scale) {
         vec2 gv = fract(uv * scale) - 0.5;
         vec2 id = floor(uv * scale);
@@ -221,32 +237,58 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
 
       void main() {
         vec3 dir = normalize(vWorldDir);
+        vec3 sDir = normalize(uSunDir);
         float elev = clamp(dir.y, 0.0, 1.0);
         vec3 col = mix(uSkyHorizon, uSkyTop, pow(elev, 0.52));
 
-        // Twinkling procedural starfield at dusk/night
+        float sunDot = max(dot(dir, sDir), 0.0);
+        // Ultra Mie horizon warmth around the sun
+        if (uSkyQuality > 1.5) {
+          float horizonBand = pow(1.0 - elev, 3.0);
+          col += uSunColor * pow(sunDot, 3.0) * horizonBand * (0.28 * (1.0 - uNightFactor));
+        }
+
+        // Twinkling procedural starfield & Milky Way band at dusk/night
         if (uNightFactor > 0.05 && dir.y > 0.01) {
           vec2 starUv = vec2(atan(dir.z, dir.x) / 6.28318 + 0.5, asin(clamp(dir.y, 0.0, 1.0)) / 1.57079);
           float stars = starLayer(starUv, 140.0) * 0.9 + starLayer(starUv + 0.37, 240.0) * 0.55;
           float horizonFade = smoothstep(0.02, 0.24, dir.y);
+          if (uSkyQuality > 1.5) {
+            float mwPlane = abs(dir.y * 0.65 + dir.x * 0.55 - dir.z * 0.52);
+            float mwBand = exp(-mwPlane * mwPlane * 16.0);
+            float mwDust = fbm(starUv * vec2(12.0, 6.0) + 1.3);
+            col += vec3(0.10, 0.16, 0.30) * mwBand * mwDust * horizonFade * smoothstep(0.3, 0.95, uNightFactor);
+            stars += starLayer(starUv + 0.19, 360.0) * 0.55;
+          }
           col += vec3(0.88, 0.93, 1.0) * stars * horizonFade * smoothstep(0.15, 0.9, uNightFactor);
         }
 
         // Sun or Moon glow & disc
-        float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
         float haloPow = mix(12.0, 26.0, uNightFactor);
         col += uSunColor * pow(sunDot, haloPow) * mix(0.24, 0.18, uNightFactor);
         col += uSunColor * pow(sunDot, 180.0) * mix(0.65, 0.42, uNightFactor);
         float discEdge = mix(0.99935, 0.99915, uNightFactor);
         col += mix(uSunColor, vec3(0.92, 0.96, 1.0), uNightFactor) * smoothstep(discEdge, discEdge + 0.00038, sunDot) * mix(1.4, 1.8, uNightFactor);
 
-        // High procedural cloud layer above horizon
-        if (dir.y > 0.03) {
+        // High procedural cloud layer above horizon (skipped in ice-cold mode)
+        if (uSkyClouds > 0.5 && dir.y > 0.03) {
           vec2 cloudUv = dir.xz / (dir.y + 0.16) * 1.35 + vec2(uTime * 0.012, uTime * 0.007);
-          float c = fbm(cloudUv);
-          float cloudMask = smoothstep(0.49, 0.77, c) * smoothstep(0.03, 0.22, dir.y);
-          vec3 cloudCol = mix(uCloudTint * 0.88, uCloudTint, smoothstep(0.45, 0.85, c));
-          col = mix(col, cloudCol, cloudMask * mix(0.65, 0.45, uNightFactor));
+          if (uSkyQuality > 1.5) {
+            float c = fbmUltra(cloudUv);
+            float cLit = fbmUltra(cloudUv + sDir.xz * 0.16);
+            float cloudMask = smoothstep(0.46, 0.78, c) * smoothstep(0.03, 0.24, dir.y);
+            float selfShadow = clamp(0.55 + (c - cLit) * 2.4, 0.25, 1.15);
+            float silverLining = pow(sunDot, 6.0) * (1.0 - smoothstep(0.50, 0.85, c)) * 0.55;
+            vec3 shadeCol = mix(uSkyTop * 0.55, uCloudTint * 0.72, 0.65);
+            vec3 litCol = uCloudTint * selfShadow + uSunColor * silverLining;
+            vec3 cloudCol = mix(shadeCol, litCol, smoothstep(0.44, 0.82, c));
+            col = mix(col, cloudCol, cloudMask * mix(0.76, 0.52, uNightFactor));
+          } else {
+            float c = fbm(cloudUv);
+            float cloudMask = smoothstep(0.49, 0.77, c) * smoothstep(0.03, 0.22, dir.y);
+            vec3 cloudCol = mix(uCloudTint * 0.88, uCloudTint, smoothstep(0.45, 0.85, c));
+            col = mix(col, cloudCol, cloudMask * mix(0.65, 0.45, uNightFactor));
+          }
         }
 
         // Below-horizon fade to match sea fog seamlessly
@@ -302,12 +344,92 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
 
   let currentNightFactor = 0;
   let currentPresetKey = 'day';
+  let currentWeather = 'clear';
   let fogScale = 1.0;
   let envIntensityScale = 1.0;
+  let shadowSnapStep = 2;
   let shadowSmartDirty = true;
   let lastSx = NaN;
   let lastSy = NaN;
   let lastSz = NaN;
+
+  const tmpColA = new THREE.Color();
+  const tmpColB = new THREE.Color();
+
+  function refreshAppearance() {
+    const p = LIGHTING_PRESETS[currentPresetKey] || LIGHTING_PRESETS.day;
+    const isNight = (p.nightFactor || 0) > 0.5;
+    const isTwilight = (p.nightFactor || 0) > 0.1 && !isNight;
+
+    skyUniforms.uSkyTop.value.setHex(p.skyTop);
+    skyUniforms.uSkyHorizon.value.setHex(p.skyHorizon);
+    skyUniforms.uSunColor.value.setHex(p.sunColor);
+    skyUniforms.uCloudTint.value.setHex(p.cloudTint);
+    fog.color.setHex(p.fogColor);
+    scene.background.setHex(p.skyHorizon);
+
+    let sunIntensity = p.sunIntensity;
+    let hemiIntensity = p.hemiIntensity;
+    let rimIntensity = p.rimIntensity;
+    let fogDensity = p.fogDensity * fogScale;
+    let envIntensity = p.envIntensity * envIntensityScale;
+    let exposure = p.exposure;
+    let hemiSkyHex = p.hemiSky;
+
+    if (currentWeather === 'rain') {
+      const topTarget = isNight ? 0x050912 : isTwilight ? 0x202c3b : 0x2e3d4c;
+      const horTarget = isNight ? 0x0a1220 : isTwilight ? 0x455363 : 0x5d6f80;
+      const fogTarget = isNight ? 0x08101c : isTwilight ? 0x414e5e : 0x58697a;
+      const cloudTarget = isNight ? 0x0b1424 : 0x526273;
+
+      skyUniforms.uSkyTop.value.lerp(tmpColA.setHex(topTarget), 0.72);
+      skyUniforms.uSkyHorizon.value.lerp(tmpColA.setHex(horTarget), 0.76);
+      skyUniforms.uCloudTint.value.lerp(tmpColA.setHex(cloudTarget), 0.8);
+      fog.color.lerp(tmpColA.setHex(fogTarget), 0.78);
+      scene.background.copy(skyUniforms.uSkyHorizon.value);
+
+      sunIntensity *= 0.34;
+      hemiIntensity *= isNight ? 1.08 : 1.32;
+      rimIntensity *= 0.7;
+      fogDensity *= 1.55;
+      envIntensity *= 0.65;
+      exposure *= 0.92;
+      hemiSkyHex = tmpColB.setHex(p.hemiSky).lerp(tmpColA.setHex(isNight ? 0x101c2e : 0x738699), 0.65).getHex();
+    } else if (currentWeather === 'snow') {
+      const topTarget = isNight ? 0x0a1322 : isTwilight ? 0x495a73 : 0x71889e;
+      const horTarget = isNight ? 0x152236 : isTwilight ? 0x8799ad : 0xc0cfdc;
+      const fogTarget = isNight ? 0x121e30 : isTwilight ? 0x8395a8 : 0xbbcad6;
+      const cloudTarget = isNight ? 0x1a283d : 0xdde7f0;
+
+      skyUniforms.uSkyTop.value.lerp(tmpColA.setHex(topTarget), 0.68);
+      skyUniforms.uSkyHorizon.value.lerp(tmpColA.setHex(horTarget), 0.74);
+      skyUniforms.uCloudTint.value.lerp(tmpColA.setHex(cloudTarget), 0.82);
+      fog.color.lerp(tmpColA.setHex(fogTarget), 0.78);
+      scene.background.copy(skyUniforms.uSkyHorizon.value);
+
+      sunIntensity *= 0.52;
+      hemiIntensity *= isNight ? 1.18 : 1.42;
+      rimIntensity *= 0.85;
+      fogDensity *= 1.75;
+      envIntensity *= 0.85;
+      exposure *= 0.97;
+      hemiSkyHex = tmpColB.setHex(p.hemiSky).lerp(tmpColA.setHex(isNight ? 0x1b2b42 : 0xb8cade), 0.65).getHex();
+    }
+
+    fog.density = fogDensity;
+    sunLight.color.setHex(p.sunColor);
+    sunLight.intensity = sunIntensity;
+
+    hemiLight.color.setHex(hemiSkyHex);
+    hemiLight.groundColor.setHex(p.hemiGround);
+    hemiLight.intensity = hemiIntensity;
+
+    rimLight.color.setHex(p.rimColor);
+    rimLight.intensity = rimIntensity;
+
+    scene.environmentIntensity = envIntensity;
+    renderer.toneMappingExposure = exposure;
+  }
 
   function applyPreset(key) {
     currentPresetKey = key || 'day';
@@ -318,29 +440,16 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
 
     currentNightFactor = p.nightFactor || 0;
     skyUniforms.uSunDir.value.copy(sunDir);
-    skyUniforms.uSkyTop.value.setHex(p.skyTop);
-    skyUniforms.uSkyHorizon.value.setHex(p.skyHorizon);
-    skyUniforms.uSunColor.value.setHex(p.sunColor);
-    skyUniforms.uCloudTint.value.setHex(p.cloudTint);
     skyUniforms.uNightFactor.value = currentNightFactor;
-
-    fog.color.setHex(p.fogColor);
-    fog.density = p.fogDensity * fogScale;
-    scene.background.setHex(p.skyHorizon);
-
-    sunLight.color.setHex(p.sunColor);
-    sunLight.intensity = p.sunIntensity;
-
-    hemiLight.color.setHex(p.hemiSky);
-    hemiLight.groundColor.setHex(p.hemiGround);
-    hemiLight.intensity = p.hemiIntensity;
-
-    rimLight.color.setHex(p.rimColor);
-    rimLight.intensity = p.rimIntensity;
     rimLight.position.set(-sunDir.x * 300, Math.max(40, sunDir.y * 120), -sunDir.z * 300);
 
-    scene.environmentIntensity = p.envIntensity * envIntensityScale;
-    renderer.toneMappingExposure = p.exposure;
+    refreshAppearance();
+    shadowSmartDirty = true;
+  }
+
+  function setWeather(mode) {
+    currentWeather = mode === 'rain' || mode === 'snow' ? mode : 'clear';
+    refreshAppearance();
     shadowSmartDirty = true;
   }
 
@@ -348,23 +457,29 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
     shadows = true,
     shadowRes = 1024,
     shadowDist = 95,
+    shadowSnapStep: nextSnapStep = 2,
     farClip = 1800,
     fogScale: nextFogScale = 1.0,
     envIntensityScale: nextEnvScale = 1.0,
+    skyClouds = true,
+    skyQuality = 1,
   }) {
     fogScale = nextFogScale;
     envIntensityScale = nextEnvScale;
+    shadowSnapStep = Math.max(2, nextSnapStep);
+    skyUniforms.uSkyClouds.value = skyClouds ? 1.0 : 0.0;
+    skyUniforms.uSkyQuality.value = skyQuality;
 
-    const p = LIGHTING_PRESETS[currentPresetKey] || LIGHTING_PRESETS.day;
-    fog.density = p.fogDensity * fogScale;
-    scene.environmentIntensity = p.envIntensity * envIntensityScale;
+    scene.environment = envIntensityScale > 0.01 ? envTex : null;
+    refreshAppearance();
 
     const skyScale = Math.max(0.22, (farClip * 0.85) / 2900);
     skyDome.scale.setScalar(skyScale);
 
     sunLight.castShadow = Boolean(shadows);
     if (shadows) {
-      const targetRes = isSoftwareGl ? Math.min(shadowRes, 1024) : shadowRes;
+      const maxTex = renderer.capabilities.maxTextureSize || 2048;
+      const targetRes = isSoftwareGl ? Math.min(shadowRes, 1024) : Math.min(shadowRes, maxTex);
       if (sunLight.shadow.mapSize.x !== targetRes) {
         sunLight.shadow.mapSize.set(targetRes, targetRes);
         if (sunLight.shadow.map) {
@@ -389,9 +504,10 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
     skyUniforms.uTime.value = elapsed;
     skyDome.position.set(playerPos.x, 0, playerPos.z);
 
-    // Snap shadow frustum center to 2m grid to avoid shadow shimmer during movement
-    const sx = Math.round(playerPos.x * 0.5) * 2;
-    const sz = Math.round(playerPos.z * 0.5) * 2;
+    // Snap shadow frustum center to grid to avoid shadow shimmer and redundant shadow re-renders
+    const invStep = 1 / shadowSnapStep;
+    const sx = Math.round(playerPos.x * invStep) * shadowSnapStep;
+    const sz = Math.round(playerPos.z * invStep) * shadowSnapStep;
     const sy = Math.round(THREE.MathUtils.clamp(playerPos.y, 0, 120) * 0.5) * 2;
 
     const moved = sx !== lastSx || sy !== lastSy || sz !== lastSz;
@@ -416,11 +532,13 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
 
   return {
     applyPreset,
+    setWeather,
     setQuality,
     markShadowsDirty: () => {
       shadowSmartDirty = true;
     },
     updateAtmosphere,
     getNightFactor: () => currentNightFactor,
+    getSunDir: () => sunDir,
   };
 }

@@ -3,65 +3,169 @@ export const QUALITY_PRESETS = {
     id: 'ultra',
     label: 'Ultra',
     maxDpr: 2.0,
+    anisotropy: 8,
     shadows: true,
-    shadowRes: 2048,
-    shadowDist: 115,
+    shadowRes: 4096,
+    shadowDist: 165,
+    shadowSnapStep: 2,
     shadowSmartCache: false,
     treeShadows: true,
     nightShadows: true,
     waterShadows: true,
-    farClip: 3600,
-    fogScale: 1.0,
-    envIntensityScale: 1.0,
+    waterAnimated: true,
+    waterFast: false,
+    waterSunGlint: true,
+    farClip: 4200,
+    fogScale: 0.78,
+    envIntensityScale: 1.25,
+    terrainLod: 'full',
+    terrainShaderLevel: 2,
+    terrainBump: true,
+    triplanarDetail: true,
+    pbrMaps: true,
+    skyClouds: true,
+    skyQuality: 2,
+    postBloom: true,
+    grassDensity: 1.0,
+    birdsCount: 72,
+    fireflies: true,
+    weatherDensity: 1.0,
+    weatherSplashes: true,
+    treeMaxDist: 1800,
+    trunkMaxDist: 480,
+    treeLodDist: 340,
+    treeUltraLow: false,
+    treeWind: true,
+    propMaxDist: 2000,
+    buildingMaxDist: 2600,
+    idleFps: 0,
     defaultFpsCap: 0,
   },
   balanced: {
     id: 'balanced',
     label: 'Equilibrado',
-    maxDpr: 1.25,
+    maxDpr: 1.1,
+    anisotropy: 4,
     shadows: true,
     shadowRes: 1024,
-    shadowDist: 95,
+    shadowDist: 90,
+    shadowSnapStep: 4,
     shadowSmartCache: true,
-    treeShadows: true,
+    treeShadows: false,
     nightShadows: false,
     waterShadows: false,
-    farClip: 1800,
+    waterAnimated: true,
+    waterFast: false,
+    waterSunGlint: false,
+    farClip: 1450,
     fogScale: 1.15,
-    envIntensityScale: 0.9,
+    envIntensityScale: 0.75,
+    terrainLod: 'full',
+    terrainShaderLevel: 1,
+    terrainBump: false,
+    triplanarDetail: true,
+    pbrMaps: true,
+    skyClouds: true,
+    skyQuality: 1,
+    postBloom: false,
+    grassDensity: 0.16,
+    birdsCount: 16,
+    fireflies: false,
+    weatherDensity: 0.65,
+    weatherSplashes: true,
+    treeMaxDist: 620,
+    trunkMaxDist: 140,
+    treeLodDist: 110,
+    treeUltraLow: false,
+    treeWind: true,
+    propMaxDist: 520,
+    buildingMaxDist: 1350,
+    idleFps: 0,
     defaultFpsCap: 60,
   },
   eco: {
     id: 'eco',
     label: 'Laptop Eco',
-    maxDpr: 1.0,
-    shadows: true,
-    shadowRes: 768,
-    shadowDist: 75,
-    shadowSmartCache: true,
-    treeShadows: false,
-    nightShadows: false,
-    waterShadows: false,
-    farClip: 1150,
-    fogScale: 1.35,
-    envIntensityScale: 0.75,
-    defaultFpsCap: 45,
-  },
-  cold: {
-    id: 'cold',
-    label: 'Modo Frío',
-    maxDpr: 0.75,
+    maxDpr: 0.85,
+    anisotropy: 2,
     shadows: false,
     shadowRes: 512,
     shadowDist: 60,
+    shadowSnapStep: 6,
     shadowSmartCache: true,
     treeShadows: false,
     nightShadows: false,
     waterShadows: false,
-    farClip: 820,
-    fogScale: 1.75,
-    envIntensityScale: 0.65,
-    defaultFpsCap: 40,
+    waterAnimated: true,
+    waterFast: true,
+    waterSunGlint: false,
+    farClip: 850,
+    fogScale: 1.45,
+    envIntensityScale: 0.0,
+    terrainLod: 'half',
+    terrainShaderLevel: 0,
+    terrainBump: false,
+    triplanarDetail: false,
+    pbrMaps: false,
+    skyClouds: true,
+    skyQuality: 0,
+    postBloom: false,
+    grassDensity: 0,
+    birdsCount: 0,
+    fireflies: false,
+    weatherDensity: 0.38,
+    weatherSplashes: false,
+    treeMaxDist: 340,
+    trunkMaxDist: 70,
+    treeLodDist: 50,
+    treeUltraLow: false,
+    treeWind: true,
+    propMaxDist: 280,
+    buildingMaxDist: 680,
+    idleFps: 20,
+    defaultFpsCap: 60,
+  },
+  cold: {
+    id: 'cold',
+    label: 'Modo Hielo',
+    maxDpr: 0.72,
+    anisotropy: 1,
+    shadows: false,
+    shadowRes: 512,
+    shadowDist: 60,
+    shadowSnapStep: 6,
+    shadowSmartCache: true,
+    treeShadows: false,
+    nightShadows: false,
+    waterShadows: false,
+    waterAnimated: false,
+    waterFast: true,
+    waterSunGlint: false,
+    farClip: 580,
+    fogScale: 2.05,
+    envIntensityScale: 0.0,
+    terrainLod: 'quarter',
+    terrainShaderLevel: 0,
+    terrainBump: false,
+    triplanarDetail: false,
+    pbrMaps: false,
+    skyClouds: false,
+    skyQuality: 0,
+    postBloom: false,
+    grassDensity: 0,
+    birdsCount: 0,
+    fireflies: false,
+    weatherDensity: 0.2,
+    weatherSplashes: false,
+    treeMaxDist: 210,
+    trunkMaxDist: 40,
+    treeLodDist: 24,
+    treeUltraLow: true,
+    treeWind: false,
+    propMaxDist: 165,
+    buildingMaxDist: 420,
+    idleFps: 15,
+    defaultFpsCap: 30,
   },
 };
 
@@ -102,6 +206,17 @@ export function createTelemetrySystem({
   let lastShadowMs = 0;
   let lastRenderMs = 0;
   let lastSimMs = 0;
+  const startedAt = performance.now();
+  const recentEvents = [];
+
+  function logEvent(type, detail) {
+    recentEvents.push({
+      tSec: Number(((performance.now() - startedAt) / 1000).toFixed(1)),
+      type,
+      detail,
+    });
+    if (recentEvents.length > 8) recentEvents.shift();
+  }
 
   // Reusable scratch buffer for 1% low calculation
   const sortScratch = new Float32Array(HISTORY_LEN);
@@ -120,18 +235,22 @@ export function createTelemetrySystem({
     lastRenderMs = renderMs;
     if (shadowUpdated) lastShadowMs = renderMs;
 
-    // Auto-adapt check every 4.5 seconds if enabled and not already on lowest preset
+    // Auto-adapt check every 4.5 seconds (does not override manual Ultra choice)
     if (autoAdapt && filled >= 45 && now - lastAutoAdaptAt > 4500) {
       const stats = getSnapshot();
       const idx = PRESET_ORDER.indexOf(activePreset);
-      if (idx >= 0 && idx < PRESET_ORDER.length - 1) {
-        const capTargetMs = fpsCap > 0 ? 1000 / fpsCap : 16.67;
-        const slowThreshold = Math.max(30, capTargetMs * 1.28);
+      if (idx >= 1 && idx < PRESET_ORDER.length - 1) {
+        // Account for 60Hz rAF quantization when intermediate caps (e.g. 40/45) are manually selected
+        const capTargetMs = fpsCap > 0
+          ? (fpsCap > 30 && fpsCap < 58 ? Math.max(33.34, 1000 / fpsCap) : 1000 / fpsCap)
+          : 16.67;
+        const slowThreshold = Math.max(36, capTargetMs * 1.32);
         const tooSlow = stats.avgMs > slowThreshold;
-        const tooManyStutters = stats.stutters10s >= 4 || stats.severeStutters10s >= 2;
+        const tooManyStutters = stats.stutters10s >= 5 || stats.severeStutters10s >= 2;
         if (tooSlow || tooManyStutters) {
           lastAutoAdaptAt = now;
           const nextPreset = PRESET_ORDER[idx + 1];
+          logEvent('autoStepDown', `${activePreset}->${nextPreset} (${stats.fps.toFixed(0)}fps, ${stats.stutters10s} stutters)`);
           onAutoStepDown?.(nextPreset, stats);
         }
       }
@@ -213,6 +332,12 @@ export function createTelemetrySystem({
       thermalState = 'Carga Alta';
     } else if (cpuAvgMs > 10 || stutters10s >= 2 || drawCalls > 220) {
       thermalState = 'Moderado';
+    } else if (
+      cpuAvgMs < 7.5 &&
+      stutters10s === 0 &&
+      (activePreset === 'cold' || (fpsCap > 0 && fpsCap <= 30) || (activePreset === 'eco' && cpuAvgMs < 5.5))
+    ) {
+      thermalState = 'Helado';
     }
 
     let causeHint = 'Estable';
@@ -305,6 +430,8 @@ export function createTelemetrySystem({
 
   function buildReport(extra = {}) {
     const s = getSnapshot();
+    const targetMs = s.fpsCap > 0 ? 1000 / s.fpsCap : 16.67;
+    const presetCfg = QUALITY_PRESETS[s.preset] || QUALITY_PRESETS.balanced;
     return JSON.stringify(
       {
         app: 'BoisCounty Build91',
@@ -318,15 +445,34 @@ export function createTelemetrySystem({
         fpsAvg: Number(s.fps.toFixed(1)),
         fps1PercentLow: Number(s.low1Fps.toFixed(1)),
         frameTimeAvgMs: Number(s.avgMs.toFixed(2)),
+        framePacingRatio: Number((s.avgMs / targetMs).toFixed(2)),
         worstSpikeMs: Number(s.worstMs.toFixed(2)),
+        cpuAvgMs: Number(s.cpuAvgMs.toFixed(2)),
+        simMs: Number(s.simMs.toFixed(2)),
+        renderMs: Number(s.renderMs.toFixed(2)),
+        lastShadowMs: Number((s.lastShadowMs || 0).toFixed(2)),
         stuttersLast10s: s.stutters10s,
         severeStuttersLast10s: s.severeStutters10s,
         drawCalls: s.drawCalls,
         triangles: s.triangles,
         geometries: s.geometries,
         textures: s.textures,
+        programs: renderer.info.programs ? renderer.info.programs.length : 0,
+        renderConfig: {
+          shadows: presetCfg.shadows,
+          shadowRes: presetCfg.shadowRes,
+          anisotropy: presetCfg.anisotropy,
+          terrainLod: presetCfg.terrainLod,
+          terrainShaderLevel: presetCfg.terrainShaderLevel,
+          terrainBump: presetCfg.terrainBump,
+          pbrMaps: presetCfg.pbrMaps,
+          triplanarDetail: presetCfg.triplanarDetail,
+          postBloom: presetCfg.postBloom,
+          weatherSplashes: presetCfg.weatherSplashes,
+        },
         likelyBottleneck: s.causeHint,
         thermalStatus: s.thermalState,
+        recentEvents,
         ...extra,
       },
       null,
@@ -339,6 +485,7 @@ export function createTelemetrySystem({
     getSnapshot,
     drawSparkline,
     buildReport,
+    logEvent,
     setConfig: ({ preset, cap, auto }) => {
       if (preset !== undefined) activePreset = preset;
       if (cap !== undefined) fpsCap = cap;

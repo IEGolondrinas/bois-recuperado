@@ -272,7 +272,7 @@ function createGalvanizedSteelMaps(maxAniso) {
 }
 
 function createWoodGrainMaps(baseHex, grainHex, maxAniso, seedOffset = 1) {
-  const size = 256;
+  const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -281,19 +281,32 @@ function createWoodGrainMaps(baseHex, grainHex, maxAniso, seedOffset = 1) {
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, size, size);
 
+  // Fine organic timber grain fibers & subtle knots
   ctx.fillStyle = grainHex;
-  for (let i = 0; i < 360; i++) {
+  for (let i = 0; i < 950; i++) {
     const x = rand() * size;
-    const w = 1 + rand() * 3.5;
-    ctx.globalAlpha = 0.14 + rand() * 0.28;
+    const w = 1 + rand() * 3.8;
+    ctx.globalAlpha = 0.14 + rand() * 0.34;
     ctx.fillRect(x, 0, w, size);
+  }
+  ctx.globalAlpha = 0.28;
+  for (let k = 0; k < 28; k++) {
+    const kx = rand() * size;
+    const ky = rand() * size;
+    const rx = 3 + rand() * 5;
+    const ry = 10 + rand() * 18;
+    ctx.strokeStyle = grainHex;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(kx, ky, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
   }
   ctx.globalAlpha = 1.0;
 
-  // Plank horizontal joints
-  ctx.fillStyle = 'rgba(28, 18, 10, 0.35)';
+  // Plank joints & bevel shadow
+  ctx.fillStyle = 'rgba(24, 14, 7, 0.45)';
   for (let x = 64; x < size; x += 64) {
-    ctx.fillRect(x, 0, 2, size);
+    ctx.fillRect(x, 0, 2.5, size);
   }
 
   const px = ctx.getImageData(0, 0, size, size).data;
@@ -307,7 +320,7 @@ function createWoodGrainMaps(baseHex, grainHex, maxAniso, seedOffset = 1) {
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.anisotropy = maxAniso;
 
-  const normalMap = heightMapToNormalTexture(hMap, size, 2.4, maxAniso);
+  const normalMap = heightMapToNormalTexture(hMap, size, 2.8, maxAniso);
   return { map, normalMap };
 }
 
@@ -319,21 +332,33 @@ function createPineNeedleMaps(maxAniso) {
   const ctx = canvas.getContext('2d');
   const rand = makeSeededRand(5521);
 
-  ctx.fillStyle = '#8fa87e';
+  // Rich shaded spruce-green background so needle gaps read as deep branch shadow
+  ctx.fillStyle = '#48663d';
   ctx.fillRect(0, 0, size, size);
 
-  // Layered conifer needle clusters
-  for (let i = 0; i < 4200; i++) {
+  // Dark inner branch shadow clusters
+  for (let i = 0; i < 650; i++) {
     const cx = rand() * size;
     const cy = rand() * size;
-    const len = 6 + rand() * 14;
-    const ang = -Math.PI * 0.5 + (rand() - 0.5) * 1.6;
+    const rad = 6 + rand() * 14;
+    ctx.fillStyle = 'rgba(32, 50, 28, 0.28)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Layered conifer needle clusters
+  for (let i = 0; i < 5600; i++) {
+    const cx = rand() * size;
+    const cy = rand() * size;
+    const len = 6 + rand() * 15;
+    const ang = -Math.PI * 0.5 + (rand() - 0.5) * 1.8;
     const bright = rand();
-    const r = Math.floor(95 + bright * 110);
-    const g = Math.floor(135 + bright * 105);
-    const b = Math.floor(80 + bright * 85);
-    ctx.strokeStyle = `rgba(${r},${g},${b},0.65)`;
-    ctx.lineWidth = 1.6 + rand() * 1.4;
+    const r = Math.floor(82 + bright * 126);
+    const g = Math.floor(124 + bright * 116);
+    const b = Math.floor(62 + bright * 88);
+    ctx.strokeStyle = `rgba(${r},${g},${b},0.72)`;
+    ctx.lineWidth = 1.4 + rand() * 1.5;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
@@ -352,7 +377,7 @@ function createPineNeedleMaps(maxAniso) {
   map.repeat.set(3, 2);
   map.anisotropy = maxAniso;
 
-  const normalMap = heightMapToNormalTexture(hMap, size, 2.2, maxAniso, 3, 2);
+  const normalMap = heightMapToNormalTexture(hMap, size, 2.6, maxAniso, 3, 2);
   return { map, normalMap };
 }
 
@@ -420,16 +445,19 @@ function derivePbrMapsFromImage(image, maxAniso, normalStrength = 2.0, baseRough
   return { normalMap, roughnessMap };
 }
 
-function applyWorldTriplanarDetail(mat, detailTex, opts = {}) {
+function applyWorldTriplanarDetail(mat, detailTex, activeUniform, opts = {}) {
   const {
     glassAware = false,
     isRoad = false,
     isTent = false,
+    isWood = false,
+    isMetalProp = false,
     detailStrength = 0.24,
   } = opts;
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTriDetail = { value: detailTex };
+    shader.uniforms.uTriActive = activeUniform;
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -450,6 +478,7 @@ function applyWorldTriplanarDetail(mat, detailTex, opts = {}) {
         '#include <common>',
         `#include <common>
         uniform sampler2D uTriDetail;
+        uniform float uTriActive;
         varying vec3 vTriPos;
         varying vec3 vTriNormal;
 
@@ -466,41 +495,59 @@ function applyWorldTriplanarDetail(mat, detailTex, opts = {}) {
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        vec3 baseAlbedo = diffuseColor.rgb;
         float isTrueGlass = 0.0;
         ${
-          glassAware
-            ? `isTrueGlass =
-              smoothstep(1.18, 1.30, baseAlbedo.b / max(0.01, baseAlbedo.r)) *
-              step(0.09, baseAlbedo.b) *
-              step(baseAlbedo.g * 0.78, baseAlbedo.b) *
-              step(baseAlbedo.b, baseAlbedo.g * 2.1 + 0.02) *
-              (1.0 - smoothstep(0.55, 0.80, abs(vTriNormal.y)));`
-            : ''
-        }
-        vec3 triNear = sampleTri(vTriPos, vTriNormal, ${isRoad ? '0.68' : isTent ? '1.35' : '0.46'});
-        vec3 triFar  = sampleTri(vTriPos, vTriNormal, 0.085);
-        float roofMask = smoothstep(0.65, 0.92, vTriNormal.y);
-
-        ${
-          isRoad
+          isWood
             ? `
-            // Asphalt aggregate & subtle worn tire track sheen
-            float roadGrain = mix(0.84, 1.16, triNear.g) * mix(0.92, 1.08, triFar.g);
-            diffuseColor.rgb *= roadGrain;`
-            : isTent
+            // Crisp world-space timber grain & plank bevels regardless of mesh UV stretch
+            vec3 woodA = sampleTri(vTriPos * vec3(1.0, 2.2, 1.0), vTriNormal, 0.95);
+            vec3 woodB = sampleTri(vTriPos * vec3(0.45, 1.3, 0.45), vTriNormal, 0.35);
+            float rings = 0.5 + 0.5 * sin((vTriPos.y * 16.0 + (vTriPos.x + vTriPos.z) * 14.0) + woodA.r * 5.2);
+            float plankSeam = smoothstep(0.0, 0.07, abs(fract(vTriPos.y * 2.8) - 0.5));
+            float woodTone = mix(0.70, 1.24, woodA.r * 0.55 + rings * 0.30 + woodB.g * 0.15);
+            diffuseColor.rgb *= woodTone * mix(0.76, 1.0, plankSeam);`
+            : isMetalProp
               ? `
-            // Woven canvas fabric cross-grain
-            float weave = mix(0.86, 1.14, triNear.r * 0.55 + triNear.b * 0.45);
-            diffuseColor.rgb *= weave;`
-              : `
-            // Stucco/masonry walls + roof shingle texture (kept smooth on glass panes)
-            float wallTex = mix(triNear.r, triNear.b, 0.42);
-            float roofTex = triNear.b;
-            float pat = mix(wallTex, roofTex, roofMask);
-            float modVal = mix(1.0 - ${(detailStrength * 0.85).toFixed(2)}, 1.0 + ${(detailStrength * 1.05).toFixed(2)}, pat);
-            modVal *= mix(0.95, 1.06, triFar.r);
-            diffuseColor.rgb *= mix(modVal, 1.0, isTrueGlass * 0.85);`
+              if (uTriActive > 0.5) {
+                vec3 mNear = sampleTri(vTriPos, vTriNormal, 0.85);
+                vec3 mFar = sampleTri(vTriPos, vTriNormal, 0.16);
+                float brushed = mix(0.82, 1.18, mNear.g * 0.65 + mFar.r * 0.35);
+                diffuseColor.rgb *= brushed;
+              }`
+              : `if (uTriActive > 0.5) {
+                vec3 baseAlbedo = diffuseColor.rgb;
+                ${
+                  glassAware
+                    ? `isTrueGlass =
+                      smoothstep(1.18, 1.30, baseAlbedo.b / max(0.01, baseAlbedo.r)) *
+                      step(0.09, baseAlbedo.b) *
+                      step(baseAlbedo.g * 0.78, baseAlbedo.b) *
+                      step(baseAlbedo.b, baseAlbedo.g * 2.1 + 0.02) *
+                      (1.0 - smoothstep(0.55, 0.80, abs(vTriNormal.y)));`
+                    : ''
+                }
+                vec3 triNear = sampleTri(vTriPos, vTriNormal, ${isRoad ? '0.68' : isTent ? '1.35' : '0.46'});
+                vec3 triFar  = sampleTri(vTriPos, vTriNormal, 0.085);
+                float roofMask = smoothstep(0.65, 0.92, vTriNormal.y);
+
+                ${
+                  isRoad
+                    ? `
+                    float roadGrain = mix(0.84, 1.16, triNear.g) * mix(0.92, 1.08, triFar.g);
+                    diffuseColor.rgb *= roadGrain;`
+                    : isTent
+                      ? `
+                    float weave = mix(0.86, 1.14, triNear.r * 0.55 + triNear.b * 0.45);
+                    diffuseColor.rgb *= weave;`
+                      : `
+                    float wallTex = mix(triNear.r, triNear.b, 0.42);
+                    float roofTex = triNear.b;
+                    float pat = mix(wallTex, roofTex, roofMask);
+                    float modVal = mix(1.0 - ${(detailStrength * 0.85).toFixed(2)}, 1.0 + ${(detailStrength * 1.05).toFixed(2)}, pat);
+                    modVal *= mix(0.95, 1.06, triFar.r);
+                    diffuseColor.rgb *= mix(modVal, 1.0, isTrueGlass * 0.85);`
+                }
+              }`
         }`
       );
 
@@ -518,37 +565,47 @@ function applyWorldTriplanarDetail(mat, detailTex, opts = {}) {
         );
     }
   };
-  mat.customProgramCacheKey = () => `tri_${glassAware}_${isRoad}_${isTent}_${detailStrength}`;
+  mat.customProgramCacheKey = () =>
+    `tri_${glassAware}_${isRoad}_${isTent}_${isWood}_${isMetalProp}_${detailStrength}`;
 }
 
 function createCanopyGeometry(trunkMinY, trunkMaxY) {
   const height = Math.max(2.5, trunkMaxY - trunkMinY);
   const tiers = [
-    { yBase: trunkMinY + height * 0.34, h: height * 0.36, r: height * 0.30, segs: 7, cx: -0.22, cz: -0.07 },
-    { yBase: trunkMinY + height * 0.56, h: height * 0.33, r: height * 0.24, segs: 7, cx: -0.30, cz: -0.06 },
-    { yBase: trunkMinY + height * 0.76, h: height * 0.30, r: height * 0.17, segs: 6, cx: -0.37, cz: -0.05 },
+    { yBase: trunkMinY + height * 0.28, h: height * 0.34, r: height * 0.32, segs: 10, cx: -0.22, cz: -0.07, aoLow: 0.48 },
+    { yBase: trunkMinY + height * 0.48, h: height * 0.31, r: height * 0.26, segs: 10, cx: -0.27, cz: -0.06, aoLow: 0.56 },
+    { yBase: trunkMinY + height * 0.66, h: height * 0.28, r: height * 0.20, segs: 9, cx: -0.32, cz: -0.05, aoLow: 0.66 },
+    { yBase: trunkMinY + height * 0.82, h: height * 0.25, r: height * 0.13, segs: 7, cx: -0.37, cz: -0.04, aoLow: 0.78 },
   ];
 
   const posArr = [];
   const nrmArr = [];
   const uvArr = [];
+  const colArr = [];
   const idxArr = [];
   let vOffset = 0;
 
   for (let t = 0; t < tiers.length; t++) {
-    const { yBase, h, r, segs, cx, cz } = tiers[t];
-    const cone = new THREE.ConeGeometry(r, h, segs, 1, false);
-    cone.translate(cx, yBase + h * 0.5, cz);
+    const { yBase, h, r, segs, cx, cz, aoLow } = tiers[t];
+    const cone = new THREE.ConeGeometry(r, h, segs, 2, false);
+    cone.rotateY(t * 0.52);
     const p = cone.attributes.position;
     for (let i = 0; i < p.count; i++) {
+      const px = p.getX(i);
       const py = p.getY(i);
-      if (py < yBase + h * 0.2) {
-        const angle = Math.atan2(p.getZ(i), p.getX(i));
-        const wobble = 1 + 0.12 * Math.sin(angle * 3 + t * 1.7);
-        p.setX(i, p.getX(i) * wobble);
-        p.setZ(i, p.getZ(i) * wobble);
+      const pz = p.getZ(i);
+      const radial = Math.hypot(px, pz);
+      const normY = THREE.MathUtils.clamp((py + h * 0.5) / h, 0, 1);
+      if (radial > 0.01 && normY < 0.75) {
+        const angle = Math.atan2(pz, px);
+        // Alternating scalloped pine bough tips + organic droop on outer needles
+        const boughNotch = 1 + 0.19 * Math.cos(angle * Math.max(4, Math.floor(segs / 2)) + t * 1.9);
+        p.setX(i, px * boughNotch);
+        p.setZ(i, pz * boughNotch);
+        p.setY(i, py - (1 - normY) * 0.12 * r * (0.6 + 0.4 * boughNotch));
       }
     }
+    cone.translate(cx, yBase + h * 0.5, cz);
     cone.computeVertexNormals();
 
     const pAttr = cone.attributes.position;
@@ -556,9 +613,20 @@ function createCanopyGeometry(trunkMinY, trunkMaxY) {
     const uAttr = cone.attributes.uv;
     const idx = cone.index;
     for (let i = 0; i < pAttr.count; i++) {
+      const rx = pAttr.getX(i) - cx;
+      const rz = pAttr.getZ(i) - cz;
+      const ry = pAttr.getY(i) - yBase;
+      const radFrac = THREE.MathUtils.clamp(Math.hypot(rx, rz) / Math.max(0.01, r * 1.15), 0, 1);
+      const hFrac = THREE.MathUtils.clamp(ry / h, 0, 1);
+      const nY = nAttr.getY(i);
+      // Darker shaded interior/underside, sunlit branch tips & crown top
+      const ao = nY < -0.35
+        ? aoLow * 0.78
+        : THREE.MathUtils.clamp(aoLow + radFrac * 0.24 + hFrac * 0.34, 0.42, 1.08);
       posArr.push(pAttr.getX(i), pAttr.getY(i), pAttr.getZ(i));
       nrmArr.push(nAttr.getX(i), nAttr.getY(i), nAttr.getZ(i));
       uvArr.push(uAttr.getX(i), uAttr.getY(i));
+      colArr.push(ao * 0.96, ao * 1.02, ao * 0.90);
     }
     for (let i = 0; i < idx.count; i++) {
       idxArr.push(idx.getX(i) + vOffset);
@@ -571,9 +639,79 @@ function createCanopyGeometry(trunkMinY, trunkMaxY) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrmArr, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
   geo.setIndex(idxArr);
   geo.computeBoundingSphere();
   return geo;
+}
+
+function createLowPolyCanopyGeometry(trunkMinY, trunkMaxY) {
+  const height = Math.max(2.5, trunkMaxY - trunkMinY);
+  const tiers = [
+    { yBase: trunkMinY + height * 0.32, h: height * 0.40, r: height * 0.31, segs: 6, cx: -0.24, cz: -0.07, aoLow: 0.56 },
+    { yBase: trunkMinY + height * 0.64, h: height * 0.40, r: height * 0.21, segs: 5, cx: -0.34, cz: -0.05, aoLow: 0.72 },
+  ];
+
+  const posArr = [];
+  const nrmArr = [];
+  const uvArr = [];
+  const colArr = [];
+  const idxArr = [];
+  let vOffset = 0;
+
+  for (let t = 0; t < tiers.length; t++) {
+    const { yBase, h, r, segs, cx, cz, aoLow } = tiers[t];
+    const cone = new THREE.ConeGeometry(r, h, segs, 1, false);
+    cone.rotateY(t * 0.6);
+    cone.translate(cx, yBase + h * 0.5, cz);
+    cone.computeVertexNormals();
+
+    const pAttr = cone.attributes.position;
+    const nAttr = cone.attributes.normal;
+    const uAttr = cone.attributes.uv;
+    const idx = cone.index;
+    for (let i = 0; i < pAttr.count; i++) {
+      const hFrac = THREE.MathUtils.clamp((pAttr.getY(i) - yBase) / h, 0, 1);
+      const ao = THREE.MathUtils.clamp(aoLow + hFrac * 0.32, 0.5, 1.05);
+      posArr.push(pAttr.getX(i), pAttr.getY(i), pAttr.getZ(i));
+      nrmArr.push(nAttr.getX(i), nAttr.getY(i), nAttr.getZ(i));
+      uvArr.push(uAttr.getX(i), uAttr.getY(i));
+      colArr.push(ao * 0.96, ao * 1.02, ao * 0.90);
+    }
+    for (let i = 0; i < idx.count; i++) {
+      idxArr.push(idx.getX(i) + vOffset);
+    }
+    vOffset += pAttr.count;
+    cone.dispose();
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrmArr, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
+  geo.setIndex(idxArr);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function createUltraLowCanopyGeometry(trunkMinY, trunkMaxY) {
+  const height = Math.max(2.5, trunkMaxY - trunkMinY);
+  const cone = new THREE.ConeGeometry(height * 0.30, height * 0.72, 4, 1, false);
+  const baseY = trunkMinY + height * 0.34;
+  cone.translate(-0.27, trunkMinY + height * 0.70, -0.06);
+  cone.computeVertexNormals();
+  const pAttr = cone.attributes.position;
+  const col = new Float32Array(pAttr.count * 3);
+  for (let i = 0; i < pAttr.count; i++) {
+    const ao = THREE.MathUtils.clamp(0.66 + ((pAttr.getY(i) - baseY) / (height * 0.72)) * 0.36, 0.62, 1.02);
+    col[i * 3] = ao * 0.96;
+    col[i * 3 + 1] = ao * 1.02;
+    col[i * 3 + 2] = ao * 0.90;
+  }
+  cone.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  cone.computeBoundingSphere();
+  return cone;
 }
 
 class SpatialSurfaceIndex {
@@ -1181,13 +1319,15 @@ function extractOriginalStreetlamps(pos, idx) {
   return { cleanIdx: new Uint32Array(kept), lamps };
 }
 
-export async function createWorld(renderer, manifest, groundAt) {
+export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const texLoader = new THREE.TextureLoader();
   const texCache = new Map();
 
   const microGrainBump = createMicroGrainBump(maxAniso);
   const triDetailTex = createTriplanarDetailTexture(maxAniso);
+  const triActiveUniform = { value: 1.0 };
+  const worldTextures = [microGrainBump, triDetailTex];
 
   const loadTex = (relPath, { srgb = true, palette = false } = {}) => {
     if (!relPath) return null;
@@ -1202,6 +1342,7 @@ export async function createWorld(renderer, manifest, groundAt) {
         tex.generateMipmaps = false;
       } else {
         tex.anisotropy = maxAniso;
+        worldTextures.push(tex);
       }
       tex.needsUpdate = true;
       return tex;
@@ -1219,6 +1360,16 @@ export async function createWorld(renderer, manifest, groundAt) {
   const treeBark = createWoodGrainMaps('#715036', '#462e1c', maxAniso, 5);
   const fenceWood = createWoodGrainMaps('#bc8f61', '#875f37', maxAniso, 9);
   const pineNeedles = createPineNeedleMaps(maxAniso);
+  worldTextures.push(
+    chainLink.map, chainLink.alphaMap, chainLink.normalMap,
+    galvanized.map, galvanized.normalMap,
+    container1.map, container1.normalMap,
+    container2.map, container2.normalMap,
+    container3.map, container3.normalMap,
+    treeBark.map, treeBark.normalMap,
+    fenceWood.map, fenceWood.normalMap,
+    pineNeedles.map, pineNeedles.normalMap
+  );
 
   async function buildMaterial(matDef) {
     const name = matDef.name;
@@ -1245,7 +1396,7 @@ export async function createWorld(renderer, manifest, groundAt) {
     }
 
     if (name === 'Props_Props_01') {
-      return new THREE.MeshStandardMaterial({
+      const mat = new THREE.MeshStandardMaterial({
         name,
         map: galvanized.map,
         normalMap: galvanized.normalMap,
@@ -1254,6 +1405,8 @@ export async function createWorld(renderer, manifest, groundAt) {
         roughness: 0.42,
         envMapIntensity: 1.05,
       });
+      applyWorldTriplanarDetail(mat, triDetailTex, triActiveUniform, { isMetalProp: true });
+      return mat;
     }
 
     if (name === 'SPW_Urban_Props_Container_Color01') {
@@ -1291,26 +1444,30 @@ export async function createWorld(renderer, manifest, groundAt) {
     }
 
     if (name === 'Tree') {
-      return new THREE.MeshStandardMaterial({
+      const mat = new THREE.MeshStandardMaterial({
         name,
         map: treeBark.map,
         normalMap: treeBark.normalMap,
-        normalScale: new THREE.Vector2(0.85, 0.85),
-        roughness: 0.88,
+        normalScale: new THREE.Vector2(0.95, 0.95),
+        roughness: 0.86,
         metalness: 0.02,
       });
+      applyWorldTriplanarDetail(mat, triDetailTex, triActiveUniform, { isWood: true });
+      return mat;
     }
 
     if (name === 'FenceWood') {
-      return new THREE.MeshStandardMaterial({
+      const mat = new THREE.MeshStandardMaterial({
         name,
         map: fenceWood.map,
         color,
         normalMap: fenceWood.normalMap,
-        normalScale: new THREE.Vector2(0.75, 0.75),
-        roughness: 0.82,
+        normalScale: new THREE.Vector2(0.95, 0.95),
+        roughness: 0.78,
         metalness: 0.02,
       });
+      applyWorldTriplanarDetail(mat, triDetailTex, triActiveUniform, { isWood: true });
+      return mat;
     }
 
     const isPalette = matDef.mainTex ? PALETTE_TEXTURE_SET.has(matDef.mainTex) : false;
@@ -1336,6 +1493,7 @@ export async function createWorld(renderer, manifest, groundAt) {
       );
       derivedNormal = derived.normalMap;
       derivedRough = derived.roughnessMap;
+      worldTextures.push(derivedNormal, derivedRough);
     }
 
     const matOpts = {
@@ -1378,7 +1536,7 @@ export async function createWorld(renderer, manifest, groundAt) {
     }
 
     // Layer crisp world-space triplanar architectural/asphalt/canvas detail & glass reflections
-    applyWorldTriplanarDetail(mat, triDetailTex, {
+    applyWorldTriplanarDetail(mat, triDetailTex, triActiveUniform, {
       glassAware: GLASS_BUILDING_MATS.has(name),
       isRoad,
       isTent,
@@ -1396,9 +1554,18 @@ export async function createWorld(renderer, manifest, groundAt) {
 
   const materialEntries = Object.entries(manifest.materials);
   const builtMaterials = new Map();
+  const worldMaterialRecords = [];
   await Promise.all(
     materialEntries.map(async ([matId, matDef]) => {
-      builtMaterials.set(matId, await buildMaterial(matDef));
+      const built = await buildMaterial(matDef);
+      builtMaterials.set(matId, built);
+      worldMaterialRecords.push({
+        mat: built,
+        normalMap: built.normalMap || null,
+        roughnessMap: built.roughnessMap || null,
+        bumpMap: built.bumpMap || null,
+        envMapIntensity: built.envMapIntensity ?? 1.0,
+      });
     })
   );
 
@@ -1407,12 +1574,22 @@ export async function createWorld(renderer, manifest, groundAt) {
   const surfaceIndex = new SpatialSurfaceIndex(8);
   const collider = new SpatialCollider(6);
   const streetlamps = [];
+  const cullableProps = [];
+  const cullableBuildings = [];
 
   for (const b of manifest.batches) {
     const pos = new Float32Array(geomBuf, b.posOffset, b.vertices * 3);
     const nrm = new Float32Array(geomBuf, b.nrmOffset, b.vertices * 3);
     const uv = new Float32Array(geomBuf, b.uvOffset, b.vertices * 2);
     let idx = new Uint32Array(geomBuf, b.idxOffset, b.indices);
+
+    // Lift Building_Stadium out of the 4.5m terrain basin so its field & lower steps sit cleanly above ground
+    const yLift = b.matName === 'Building_Stadium' ? 1.55 : 0;
+    if (yLift !== 0) {
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] += yLift;
+      }
+    }
 
     if (b.matName === 'Gray') {
       const res = extractOriginalStreetlamps(pos, idx);
@@ -1432,7 +1609,7 @@ export async function createWorld(renderer, manifest, groundAt) {
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     if (b.bounds) {
       geo.boundingSphere = new THREE.Sphere(
-        new THREE.Vector3(b.bounds[0], b.bounds[1], b.bounds[2]),
+        new THREE.Vector3(b.bounds[0], b.bounds[1] + yLift, b.bounds[2]),
         b.bounds[3]
       );
     } else {
@@ -1445,6 +1622,28 @@ export async function createWorld(renderer, manifest, groundAt) {
     mesh.castShadow = b.matName !== 'SPW_Urban_Road';
     mesh.receiveShadow = true;
     structuresGroup.add(mesh);
+
+    const sphere = geo.boundingSphere;
+    if (sphere) {
+      if (
+        sphere.radius < 175 &&
+        /^(Props_|FenceWood|Tile_1|Gray|Trash|Tent_|Hazard)/i.test(b.matName)
+      ) {
+        cullableProps.push({
+          mesh,
+          cx: sphere.center.x,
+          cz: sphere.center.z,
+          radius: sphere.radius,
+        });
+      } else if (sphere.radius < 180 && b.matName !== 'SPW_Urban_Road') {
+        cullableBuildings.push({
+          mesh,
+          cx: sphere.center.x,
+          cz: sphere.center.z,
+          radius: sphere.radius,
+        });
+      }
+    }
 
     if (b.matName !== 'Tile_1') {
       surfaceIndex.addBatchGeometry(pos, idx);
@@ -1488,16 +1687,42 @@ export async function createWorld(renderer, manifest, groundAt) {
     trunkGeo.boundingBox.min.y,
     trunkGeo.boundingBox.max.y
   );
+  const canopyLodGeo = createLowPolyCanopyGeometry(
+    trunkGeo.boundingBox.min.y,
+    trunkGeo.boundingBox.max.y
+  );
+  const canopyUltraGeo = createUltraLowCanopyGeometry(
+    trunkGeo.boundingBox.min.y,
+    trunkGeo.boundingBox.max.y
+  );
 
   const treeWindTime = { value: 0 };
   const canopyMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
+    vertexColors: true,
     map: pineNeedles.map,
     normalMap: pineNeedles.normalMap,
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughness: 0.80,
+    normalScale: new THREE.Vector2(0.95, 0.95),
+    roughness: 0.78,
     metalness: 0.02,
   });
+
+  worldMaterialRecords.push(
+    {
+      mat: trunkMat,
+      normalMap: trunkMat.normalMap,
+      roughnessMap: null,
+      bumpMap: null,
+      envMapIntensity: trunkMat.envMapIntensity ?? 1.0,
+    },
+    {
+      mat: canopyMat,
+      normalMap: canopyMat.normalMap,
+      roughnessMap: null,
+      bumpMap: null,
+      envMapIntensity: canopyMat.envMapIntensity ?? 1.0,
+    }
+  );
 
   canopyMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTreeTime = treeWindTime;
@@ -1520,26 +1745,29 @@ export async function createWorld(renderer, manifest, groundAt) {
       );
   };
 
-  // Split 6,982 trees into 4x4 (250m x 250m) spatial sectors for tight camera & shadow frustum culling
-  const sectors = Array.from({ length: 16 }, () => []);
+  // Split 6,982 trees into 8x8 (125m x 125m) spatial sectors for tight frustum & LOD culling
+  const SECTOR_GRID = 8;
+  const SECTOR_SIZE = 1000 / SECTOR_GRID;
+  const sectors = Array.from({ length: SECTOR_GRID * SECTOR_GRID }, () => []);
   for (let i = 0; i < treeCount; i++) {
     const o = i * 8;
     const wx = treeRecords[o];
     const wz = treeRecords[o + 1];
-    const gx = Math.max(0, Math.min(3, Math.floor((wx + 500) / 250)));
-    const gz = Math.max(0, Math.min(3, Math.floor((wz + 500) / 250)));
-    sectors[gz * 4 + gx].push(i);
+    const gx = Math.max(0, Math.min(SECTOR_GRID - 1, Math.floor((wx + 500) / SECTOR_SIZE)));
+    const gz = Math.max(0, Math.min(SECTOR_GRID - 1, Math.floor((wz + 500) / SECTOR_SIZE)));
+    sectors[gz * SECTOR_GRID + gx].push(i);
   }
 
   const treesGroup = new THREE.Group();
   treesGroup.name = 'BoisCounty Forest';
   const canopyMeshes = [];
+  const treeSectors = [];
 
   const dummy = new THREE.Object3D();
   const tmpColor = new THREE.Color();
   const basePineGreen = new THREE.Color(0x3a6e2f);
 
-  for (let s = 0; s < 16; s++) {
+  for (let s = 0; s < sectors.length; s++) {
     const list = sectors[s];
     if (list.length === 0) continue;
 
@@ -1589,12 +1817,12 @@ export async function createWorld(renderer, manifest, groundAt) {
       if (wz + radPad > maxZ) maxZ = wz + radPad;
 
       tmpColor.setRGB(
-        THREE.MathUtils.clamp(r, 0.22, 1.0),
-        THREE.MathUtils.clamp(g, 0.28, 1.0),
-        THREE.MathUtils.clamp(b, 0.22, 1.0)
+        THREE.MathUtils.clamp(r, 0.25, 1.0),
+        THREE.MathUtils.clamp(g, 0.34, 1.0),
+        THREE.MathUtils.clamp(b, 0.24, 1.0)
       );
-      tmpColor.lerp(basePineGreen, 0.42);
-      const jitter = 0.88 + ((idxTree * 37) % 25) * 0.01;
+      tmpColor.lerp(basePineGreen, 0.45);
+      const jitter = 0.86 + ((idxTree * 37) % 29) * 0.012;
       tmpColor.multiplyScalar(jitter);
       canopyInst.setColorAt(k, tmpColor);
     }
@@ -1609,16 +1837,444 @@ export async function createWorld(renderer, manifest, groundAt) {
     const dx = maxX - cx;
     const dy = maxY - cy;
     const dz = maxZ - cz;
-    const sphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), Math.sqrt(dx * dx + dy * dy + dz * dz));
+    const radius = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const sphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), radius);
     trunkInst.boundingSphere = sphere;
     canopyInst.boundingSphere = sphere;
 
     treesGroup.add(trunkInst);
     treesGroup.add(canopyInst);
+    treeSectors.push({
+      cx,
+      cz,
+      radius,
+      trunkInst,
+      canopyInst,
+      lodLevel: 0,
+    });
   }
 
-  function updateTrees(elapsed) {
-    treeWindTime.value = elapsed;
+  // Ultra / Balanced Ambient Life: 14,000 grass tufts (8x8 sectors), 72 GPU-flapping seagulls, 900 fireflies
+  const ambientGroup = new THREE.Group();
+  ambientGroup.name = 'BoisCounty Ambient Life';
+
+  const grassGroup = new THREE.Group();
+  grassGroup.name = 'BoisCounty Grass';
+  const grassSectors = [];
+
+  if (splatMaps.splatRgbImage && splatMaps.splatRoadImage) {
+    const readImgData = (img) => {
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const cx = c.getContext('2d');
+      cx.drawImage(img, 0, 0);
+      return { w: img.width, h: img.height, data: cx.getImageData(0, 0, img.width, img.height).data };
+    };
+    const rgbSplat = readImgData(splatMaps.splatRgbImage);
+    const roadSplat = readImgData(splatMaps.splatRoadImage);
+
+    // 4 crossed gracefully splayed meadow grass blades (8 tris total, zero DoubleSide backface blackening)
+    const gPos = [];
+    const gNrm = [];
+    const gCol = [];
+    for (let b = 0; b < 4; b++) {
+      const ang = (b / 4) * Math.PI + 0.18;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const lean = 0.17 + (b % 2) * 0.06;
+      const hw = 0.24;
+      const bh = 0.56 + (b % 2) * 0.16;
+      const x0 = -ca * hw;
+      const z0 = -sa * hw;
+      const x1 = ca * hw;
+      const z1 = sa * hw;
+      const xt = -sa * lean;
+      const zt = ca * lean;
+      gPos.push(x0, 0, z0, x1, 0, z1, xt, bh, zt);
+      gNrm.push(0, 0.96, 0.14, 0, 0.96, 0.14, 0, 1, 0);
+      // Warm luminous meadow gradient matching sunlit hill terrain (zero dark black roots)
+      gCol.push(0.76, 0.88, 0.62, 0.76, 0.88, 0.62, 1.12, 1.20, 0.92);
+    }
+    const grassGeo = new THREE.BufferGeometry();
+    grassGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3));
+    grassGeo.setAttribute('normal', new THREE.Float32BufferAttribute(gNrm, 3));
+    grassGeo.setAttribute('color', new THREE.Float32BufferAttribute(gCol, 3));
+    grassGeo.computeBoundingSphere();
+
+    const grassMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.76,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+    grassMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTreeTime = treeWindTime;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uTreeTime;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            vec3 gInstPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+            float gTip = clamp(transformed.y / 0.72, 0.0, 1.0);
+            float gPhase = gInstPos.x * 0.35 + gInstPos.z * 0.29;
+            float gust = sin(uTreeTime * 2.2 + gPhase) * 0.11 + cos(uTreeTime * 3.7 + gPhase * 1.4) * 0.05;
+            transformed.x += gust * gTip * gTip;
+            transformed.z += cos(uTreeTime * 1.8 + gPhase * 0.8) * 0.08 * gTip * gTip;
+          #endif`
+        );
+      // Prevent DoubleSide from flipping backface normals downward into shadow/black
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        `#include <normal_fragment_begin>
+        normal = normalize( vNormal );
+        nonPerturbedNormal = normal;`
+      );
+    };
+
+    const gBuckets = Array.from({ length: 64 }, () => []);
+    const gRand = makeSeededRand(918273);
+    const waterMin = (manifest.terrain?.waterLevel ?? 2) + 0.9;
+    let placed = 0;
+    for (let tries = 0; tries < 56000 && placed < 14000; tries++) {
+      const wx = (gRand() - 0.5) * 940;
+      const wz = (gRand() - 0.5) * 940;
+      const u = (wx + 500) / 1000;
+      const v = (wz + 500) / 1000;
+      const rx = Math.min(rgbSplat.w - 1, Math.max(0, Math.floor(u * (rgbSplat.w - 1))));
+      const ry = Math.min(rgbSplat.h - 1, Math.max(0, Math.floor(v * (rgbSplat.h - 1))));
+      const rIdx = (ry * rgbSplat.w + rx) * 4;
+      const grassW = rgbSplat.data[rIdx + 2] / 255;
+      if (grassW < 0.44) continue;
+
+      const roadX = Math.min(roadSplat.w - 1, Math.max(0, Math.floor(u * (roadSplat.w - 1))));
+      const roadY = Math.min(roadSplat.h - 1, Math.max(0, Math.floor(v * (roadSplat.h - 1))));
+      const roadW = roadSplat.data[(roadY * roadSplat.w + roadX) * 4] / 255;
+      if (roadW > 0.14) continue;
+
+      const gy = groundAt(wx, wz);
+      if (gy < waterMin) continue;
+      // Avoid spawning grass inside buildings or on raised decks
+      const surfY = surfaceIndex.sampleSurfaceAt(wx, wz, gy + 0.4, gy);
+      if (surfY > gy + 0.18) continue;
+
+      const gx = Math.max(0, Math.min(7, Math.floor((wx + 500) / 125)));
+      const gz = Math.max(0, Math.min(7, Math.floor((wz + 500) / 125)));
+      gBuckets[gz * 8 + gx].push(
+        wx,
+        gy - 0.04,
+        wz,
+        0.75 + gRand() * 0.85,
+        gRand() * Math.PI * 2,
+        gRand()
+      );
+      placed++;
+    }
+
+    const grassPalette = [
+      new THREE.Color(0x63a235),
+      new THREE.Color(0x76b640),
+      new THREE.Color(0x88c44a),
+      new THREE.Color(0x58942e),
+      new THREE.Color(0x98c94b),
+    ];
+
+    for (let s = 0; s < 64; s++) {
+      const arr = gBuckets[s];
+      const cnt = arr.length / 6;
+      if (cnt === 0) continue;
+
+      const inst = new THREE.InstancedMesh(grassGeo, grassMat, cnt);
+      inst.name = `GrassSector_${s}`;
+      inst.castShadow = false;
+      inst.receiveShadow = false;
+
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      for (let k = 0; k < cnt; k++) {
+        const o = k * 6;
+        const wx = arr[o];
+        const wy = arr[o + 1];
+        const wz = arr[o + 2];
+        const sc = arr[o + 3];
+        const rot = arr[o + 4];
+        const tint = arr[o + 5];
+
+        dummy.position.set(wx, wy, wz);
+        dummy.rotation.set(0, rot, 0);
+        dummy.scale.set(sc, sc * (0.85 + tint * 0.4), sc);
+        dummy.updateMatrix();
+        inst.setMatrixAt(k, dummy.matrix);
+
+        tmpColor.copy(grassPalette[k % grassPalette.length]);
+        tmpColor.multiplyScalar(0.88 + tint * 0.28);
+        inst.setColorAt(k, tmpColor);
+
+        if (wx < minX) minX = wx;
+        if (wx > maxX) maxX = wx;
+        if (wy < minY) minY = wy;
+        if (wy + 1.2 > maxY) maxY = wy + 1.2;
+        if (wz < minZ) minZ = wz;
+        if (wz > maxZ) maxZ = wz;
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+
+      const cx = (minX + maxX) * 0.5;
+      const cy = (minY + maxY) * 0.5;
+      const cz = (minZ + maxZ) * 0.5;
+      const radius = Math.hypot(maxX - cx, maxY - cy, maxZ - cz) + 1.0;
+      inst.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), radius);
+      grassGroup.add(inst);
+      grassSectors.push({
+        inst,
+        fullCount: cnt,
+        cx,
+        cz,
+        radius,
+      });
+    }
+    ambientGroup.add(grassGroup);
+  }
+
+  // Animated Seagull Flock (72 birds circling over Big City, coast & harbor)
+  const MAX_BIRDS = 72;
+  const birdGeo = new THREE.BufferGeometry();
+  birdGeo.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(
+      [
+        // Left wing
+        0, 0, 0.22, -0.78, 0.08, -0.05, 0, 0, -0.22,
+        // Right wing
+        0, 0, 0.22, 0, 0, -0.22, 0.78, 0.08, -0.05,
+        // Body tail
+        -0.08, 0, -0.35, 0.08, 0, -0.35, 0, 0.04, 0.36,
+      ],
+      3
+    )
+  );
+  birdGeo.computeVertexNormals();
+  const birdTime = { value: 0 };
+  const birdMat = new THREE.MeshStandardMaterial({
+    color: 0xf4f7fb,
+    roughness: 0.6,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+  });
+  birdMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uBirdTime = birdTime;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uBirdTime;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float bPhase = instanceMatrix[3][0] * 0.17 + instanceMatrix[3][2] * 0.23;
+          float wingSpan = abs(transformed.x);
+          transformed.y += sin(uBirdTime * 6.8 + bPhase) * wingSpan * 0.42;
+        #endif`
+      );
+  };
+  const birdsMesh = new THREE.InstancedMesh(birdGeo, birdMat, MAX_BIRDS);
+  birdsMesh.name = 'BoisCounty Seagulls';
+  birdsMesh.frustumCulled = false;
+  birdsMesh.castShadow = false;
+  const birdOrbits = [];
+  const bRand = makeSeededRand(30317);
+  const flockCenters = [
+    [0, 0],
+    [-140, -100],
+    [-310, 150],
+    [220, -240],
+    [160, 260],
+    [-260, -340],
+  ];
+  for (let i = 0; i < MAX_BIRDS; i++) {
+    const fc = flockCenters[i % flockCenters.length];
+    birdOrbits.push({
+      cx: fc[0] + (bRand() - 0.5) * 90,
+      cz: fc[1] + (bRand() - 0.5) * 90,
+      alt: 46 + bRand() * 58,
+      rad: 32 + bRand() * 78,
+      speed: (0.14 + bRand() * 0.16) * (bRand() > 0.5 ? 1 : -1),
+      phase: bRand() * Math.PI * 2,
+      scale: 0.85 + bRand() * 0.55,
+    });
+  }
+  ambientGroup.add(birdsMesh);
+
+  // GPU-Wrapped Atmospheric Pollen & Fireflies around player (900 particles, zero CPU loop cost)
+  const FIREFLY_COUNT = 900;
+  const ffPos = new Float32Array(FIREFLY_COUNT * 3);
+  const ffSeed = new Float32Array(FIREFLY_COUNT);
+  const ffRand = makeSeededRand(77411);
+  for (let i = 0; i < FIREFLY_COUNT; i++) {
+    ffPos[i * 3] = ffRand() * 140;
+    ffPos[i * 3 + 1] = ffRand() * 24;
+    ffPos[i * 3 + 2] = ffRand() * 140;
+    ffSeed[i] = ffRand() * 62.8;
+  }
+  const ffGeo = new THREE.BufferGeometry();
+  ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+  ffGeo.setAttribute('aSeed', new THREE.BufferAttribute(ffSeed, 1));
+  const ffUniforms = {
+    uTime: { value: 0 },
+    uPlayerPos: { value: new THREE.Vector3() },
+    uNightFactor: { value: 0 },
+    uPixelRatio: { value: 1 },
+  };
+  const ffMat = new THREE.ShaderMaterial({
+    uniforms: ffUniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `
+      attribute float aSeed;
+      uniform float uTime;
+      uniform vec3 uPlayerPos;
+      uniform float uNightFactor;
+      uniform float uPixelRatio;
+      varying float vAlpha;
+      void main() {
+        vec3 box = vec3(140.0, 24.0, 140.0);
+        vec3 p = position;
+        p.x += sin(uTime * 0.45 + aSeed) * 3.5;
+        p.y += sin(uTime * 0.85 + aSeed * 1.7) * 1.4;
+        p.z += cos(uTime * 0.42 + aSeed * 1.3) * 3.5;
+        vec3 rel = mod(p - uPlayerPos + box * 0.5, box) - box * 0.5;
+        vec3 worldP = uPlayerPos + rel;
+        worldP.y = max(2.8, worldP.y);
+        float distFade = 1.0 - smoothstep(32.0, 68.0, length(rel));
+        float pulse = 0.45 + 0.55 * sin(uTime * 2.6 + aSeed * 3.0);
+        vAlpha = distFade * pulse * mix(0.28, 0.95, uNightFactor);
+        vec4 mv = modelViewMatrix * vec4(worldP, 1.0);
+        gl_PointSize = clamp((mix(22.0, 42.0, uNightFactor) * uPixelRatio) / max(1.0, -mv.z), 1.5, 9.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform float uNightFactor;
+      varying float vAlpha;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        if (d > 0.5) discard;
+        float glow = smoothstep(0.5, 0.04, d);
+        vec3 dayCol = vec3(1.0, 0.94, 0.72);
+        vec3 nightCol = vec3(0.75, 1.0, 0.46);
+        gl_FragColor = vec4(mix(dayCol, nightCol, uNightFactor) * 1.35, glow * vAlpha);
+      }
+    `,
+  });
+  const firefliesPoints = new THREE.Points(ffGeo, ffMat);
+  firefliesPoints.name = 'BoisCounty Fireflies';
+  firefliesPoints.frustumCulled = false;
+  ambientGroup.add(firefliesPoints);
+
+  let treeMaxDist = 750;
+  let trunkMaxDist = 200;
+  let treeLodDist = 150;
+  let treeUltraLow = false;
+  let treeWindEnabled = true;
+  let propMaxDist = 780;
+  let buildingMaxDist = 1600;
+  let grassDensity = 0.25;
+  let activeBirdsCount = 20;
+  let firefliesEnabled = false;
+
+  function updateLod(playerPos) {
+    const px = playerPos.x;
+    const pz = playerPos.z;
+    const ultraDist = treeLodDist * 2.1;
+
+    for (let i = 0; i < treeSectors.length; i++) {
+      const sec = treeSectors[i];
+      const dist = Math.hypot(sec.cx - px, sec.cz - pz) - sec.radius;
+      const showCanopy = dist <= treeMaxDist;
+      sec.canopyInst.visible = showCanopy;
+      sec.trunkInst.visible = showCanopy && dist <= trunkMaxDist;
+
+      if (showCanopy) {
+        const nextLevel =
+          treeUltraLow && dist > treeLodDist
+            ? 2
+            : dist > ultraDist
+              ? 2
+              : dist > treeLodDist
+                ? 1
+                : 0;
+        if (nextLevel !== sec.lodLevel) {
+          sec.lodLevel = nextLevel;
+          sec.canopyInst.geometry =
+            nextLevel === 2 ? canopyUltraGeo : nextLevel === 1 ? canopyLodGeo : canopyGeo;
+        }
+      }
+    }
+
+    for (let i = 0; i < cullableProps.length; i++) {
+      const pr = cullableProps[i];
+      const dist = Math.hypot(pr.cx - px, pr.cz - pz) - pr.radius;
+      pr.mesh.visible = dist <= propMaxDist;
+    }
+
+    for (let i = 0; i < cullableBuildings.length; i++) {
+      const bl = cullableBuildings[i];
+      const dist = Math.hypot(bl.cx - px, bl.cz - pz) - bl.radius;
+      bl.mesh.visible = dist <= buildingMaxDist;
+    }
+
+    if (grassDensity > 0) {
+      const gMaxDist = grassDensity >= 0.8 ? 230 : 95;
+      for (let i = 0; i < grassSectors.length; i++) {
+        const gs = grassSectors[i];
+        const dist = Math.hypot(gs.cx - px, gs.cz - pz) - gs.radius;
+        const vis = dist <= gMaxDist;
+        gs.inst.visible = vis;
+        if (vis) {
+          const factor = dist > gMaxDist * 0.55 ? grassDensity * 0.55 : grassDensity;
+          gs.inst.count = Math.max(1, Math.floor(gs.fullCount * factor));
+        }
+      }
+    }
+  }
+
+  function updateAmbient(elapsed, playerPos, nightFactor) {
+    if (treeWindEnabled) {
+      treeWindTime.value = elapsed;
+    }
+    if (activeBirdsCount > 0) {
+      birdTime.value = elapsed;
+      for (let i = 0; i < activeBirdsCount; i++) {
+        const b = birdOrbits[i];
+        const ang = b.phase + elapsed * b.speed;
+        const bx = b.cx + Math.cos(ang) * b.rad;
+        const bz = b.cz + Math.sin(ang) * b.rad;
+        const by = b.alt + Math.sin(elapsed * 0.9 + b.phase) * 3.5;
+        const heading = b.speed >= 0 ? -ang : -ang + Math.PI;
+        dummy.position.set(bx, by, bz);
+        dummy.rotation.set(0, heading, (b.speed >= 0 ? -0.18 : 0.18));
+        dummy.scale.setScalar(b.scale);
+        dummy.updateMatrix();
+        birdsMesh.setMatrixAt(i, dummy.matrix);
+      }
+      birdsMesh.instanceMatrix.needsUpdate = true;
+    }
+    if (firefliesEnabled) {
+      ffUniforms.uTime.value = elapsed;
+      ffUniforms.uPlayerPos.value.copy(playerPos);
+      ffUniforms.uNightFactor.value = nightFactor;
+      ffUniforms.uPixelRatio.value = renderer.getPixelRatio();
+    }
   }
 
   function setTreeShadows(enabled) {
@@ -1628,16 +2284,72 @@ export async function createWorld(renderer, manifest, groundAt) {
     }
   }
 
+  let currentPbrMaps = true;
+  let currentWorldAniso = maxAniso;
+
+  function setQuality(preset) {
+    setTreeShadows(preset.treeShadows);
+    treeMaxDist = preset.treeMaxDist ?? 750;
+    trunkMaxDist = preset.trunkMaxDist ?? 200;
+    treeLodDist = preset.treeLodDist ?? 150;
+    treeUltraLow = Boolean(preset.treeUltraLow);
+    treeWindEnabled = preset.treeWind !== false;
+    propMaxDist = preset.propMaxDist ?? 780;
+    buildingMaxDist = preset.buildingMaxDist ?? 1600;
+    triActiveUniform.value = preset.triplanarDetail === false ? 0.0 : 1.0;
+
+    const targetAniso = Math.max(1, Math.min(maxAniso, preset.anisotropy ?? 4));
+    if (targetAniso !== currentWorldAniso) {
+      currentWorldAniso = targetAniso;
+      for (let i = 0; i < worldTextures.length; i++) {
+        const tex = worldTextures[i];
+        if (tex) {
+          tex.anisotropy = targetAniso;
+          tex.needsUpdate = true;
+        }
+      }
+    }
+
+    const usePbrMaps = preset.pbrMaps !== false;
+    if (usePbrMaps !== currentPbrMaps) {
+      currentPbrMaps = usePbrMaps;
+      for (let i = 0; i < worldMaterialRecords.length; i++) {
+        const rec = worldMaterialRecords[i];
+        rec.mat.normalMap = usePbrMaps ? rec.normalMap : null;
+        rec.mat.roughnessMap = usePbrMaps ? rec.roughnessMap : null;
+        rec.mat.bumpMap = usePbrMaps ? rec.bumpMap : null;
+        rec.mat.envMapIntensity = usePbrMaps ? rec.envMapIntensity : 0.0;
+        rec.mat.needsUpdate = true;
+      }
+    }
+
+    grassDensity = preset.grassDensity ?? 0;
+    grassGroup.visible = grassDensity > 0;
+
+    activeBirdsCount = Math.min(MAX_BIRDS, Math.max(0, preset.birdsCount ?? 0));
+    birdsMesh.visible = activeBirdsCount > 0;
+    birdsMesh.count = Math.max(1, activeBirdsCount);
+
+    firefliesEnabled = Boolean(preset.fireflies);
+    firefliesPoints.visible = firefliesEnabled;
+  }
+
   return {
     structuresGroup,
     treesGroup,
+    ambientGroup,
     streetlamps,
     sampleSurfaceAt: (x, z, footY) => surfaceIndex.sampleSurfaceAt(x, z, footY, groundAt(x, z)),
     resolveCollisions: (pos, footY, radius = 0.38) =>
       collider.resolveHorizontal(pos, footY, radius, structuresGroup.visible, treesGroup.visible),
     sampleCeilingAt: (x, z, footY) =>
       structuresGroup.visible ? collider.sampleCeilingAt(x, z, footY) : Infinity,
-    updateTrees,
+    updateTrees: (elapsed) => {
+      if (treeWindEnabled) treeWindTime.value = elapsed;
+    },
+    updateAmbient,
     setTreeShadows,
+    setQuality,
+    updateLod,
   };
 }

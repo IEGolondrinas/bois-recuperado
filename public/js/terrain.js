@@ -8,6 +8,44 @@ function makeRand(seedInit) {
   };
 }
 
+function hash2(ix, iy, period, seed) {
+  const x = ((ix % period) + period) % period;
+  const y = ((iy % period) + period) % period;
+  let n = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+
+function periodicValueNoise(nx, ny, period, seed) {
+  const px = nx * period;
+  const py = ny * period;
+  const x0 = Math.floor(px);
+  const y0 = Math.floor(py);
+  const fx = px - x0;
+  const fy = py - y0;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(x0, y0, period, seed);
+  const b = hash2(x0 + 1, y0, period, seed);
+  const c = hash2(x0, y0 + 1, period, seed);
+  const d = hash2(x0 + 1, y0 + 1, period, seed);
+  return (a + (b - a) * ux) * (1 - uy) + (c + (d - c) * ux) * uy;
+}
+
+function periodicFbm(nx, ny, basePeriod, octaves, seed) {
+  let sum = 0;
+  let amp = 0.5;
+  let norm = 0;
+  let p = basePeriod;
+  for (let o = 0; o < octaves; o++) {
+    sum += periodicValueNoise(nx, ny, p, seed + o * 97) * amp;
+    norm += amp;
+    amp *= 0.5;
+    p *= 2;
+  }
+  return sum / norm;
+}
+
 function createTerrainDetailTextures(maxAnisotropy) {
   const size = 1024;
   const colorCanvas = document.createElement('canvas');
@@ -25,29 +63,31 @@ function createTerrainDetailTextures(maxAnisotropy) {
   const rand = makeRand(91042);
 
   for (let y = 0; y < size; y++) {
+    const ny = y / size;
     for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4;
       const nx = x / size;
-      const ny = y / size;
+      const i = (y * size + x) * 4;
 
-      // Seamless multi-frequency harmonic noise
-      const w1 = Math.sin(nx * Math.PI * 16) * Math.cos(ny * Math.PI * 16);
-      const w2 = Math.sin((nx + ny) * Math.PI * 32) * 0.6 + Math.cos((nx - ny) * Math.PI * 24) * 0.4;
-      const w3 = Math.sin(nx * Math.PI * 64 + Math.cos(ny * Math.PI * 48));
+      // Multi-octave seamless organic noise (zero regular grid or checkerboard artifacts)
+      const fbmGrass = periodicFbm(nx, ny, 8, 4, 17);
+      const fbmRoad = periodicFbm(nx, ny, 16, 4, 53);
+      const fbmRock = periodicFbm(nx, ny, 6, 4, 109);
       const g1 = rand();
       const g2 = rand();
 
-      // R: grass blade & clover variation, G: fine asphalt aggregate, B: cliff rock & pebble grit
-      const grassVal = Math.floor(THREE.MathUtils.clamp(132 + w1 * 26 + w3 * 14 + (g1 - 0.5) * 86, 30, 242));
-      const roadVal = Math.floor(THREE.MathUtils.clamp(128 + (g2 - 0.5) * 68 + w3 * 10, 55, 205));
-      const rockVal = Math.floor(THREE.MathUtils.clamp(128 + w2 * 36 + w3 * 22 + (g1 - 0.5) * 76, 25, 245));
+      // R: organic meadow tufts, G: crushed asphalt aggregate, B: cliff strata & stone grit
+      const grassVal = Math.floor(THREE.MathUtils.clamp(fbmGrass * 195 + g1 * 62, 18, 245));
+      const roadVal = Math.floor(THREE.MathUtils.clamp(85 + fbmRoad * 105 + (g2 - 0.5) * 72, 24, 232));
+      const rockVal = Math.floor(THREE.MathUtils.clamp(fbmRock * 200 + (g1 - 0.5) * 64, 16, 246));
 
       cImg.data[i] = grassVal;
       cImg.data[i + 1] = roadVal;
       cImg.data[i + 2] = rockVal;
       cImg.data[i + 3] = 255;
 
-      const bumpH = Math.floor(THREE.MathUtils.clamp(128 + w2 * 26 + w3 * 20 + (g1 - 0.5) * 90, 15, 245));
+      const bumpH = Math.floor(
+        THREE.MathUtils.clamp(fbmGrass * 115 + fbmRock * 95 + (g1 - 0.5) * 58, 12, 246)
+      );
       bImg.data[i] = bumpH;
       bImg.data[i + 1] = bumpH;
       bImg.data[i + 2] = bumpH;
@@ -58,18 +98,24 @@ function createTerrainDetailTextures(maxAnisotropy) {
   cCtx.putImageData(cImg, 0, 0);
   bCtx.putImageData(bImg, 0, 0);
 
-  // Crisp grass blade micro-strokes & pebbles
-  for (let k = 0; k < 12000; k++) {
+  // Organic grass blade streaks, clover specks, and small pebbles
+  for (let k = 0; k < 18000; k++) {
     const x = rand() * size;
     const y = rand() * size;
-    const bright = rand() > 0.4;
-    const r = bright ? Math.floor(170 + rand() * 75) : Math.floor(65 + rand() * 45);
-    cCtx.fillStyle = `rgba(${r},${Math.floor(105 + rand() * 40)},${Math.floor(105 + rand() * 55)},0.34)`;
-    cCtx.fillRect(x, y, 1.5, 2.5 + rand() * 5.5);
+    const bright = rand() > 0.45;
+    const ang = (rand() - 0.5) * 0.7;
+    const len = 3 + rand() * 7;
+    cCtx.save();
+    cCtx.translate(x, y);
+    cCtx.rotate(ang);
+    const r = bright ? Math.floor(175 + rand() * 72) : Math.floor(48 + rand() * 42);
+    cCtx.fillStyle = `rgba(${r},${Math.floor(105 + rand() * 48)},${Math.floor(95 + rand() * 65)},0.30)`;
+    cCtx.fillRect(-0.8, 0, 1.6, len);
+    cCtx.restore();
 
-    const bShade = bright ? 195 : 70;
-    bCtx.fillStyle = `rgba(${bShade},${bShade},${bShade},0.28)`;
-    bCtx.fillRect(x, y, 1.5, 2.5 + rand() * 5);
+    const bShade = bright ? 205 : 62;
+    bCtx.fillStyle = `rgba(${bShade},${bShade},${bShade},0.25)`;
+    bCtx.fillRect(x, y, 1.8, 2.5 + rand() * 4.5);
   }
 
   const detailTex = new THREE.CanvasTexture(colorCanvas);
@@ -78,7 +124,7 @@ function createTerrainDetailTextures(maxAnisotropy) {
 
   const bumpTex = new THREE.CanvasTexture(bumpCanvas);
   bumpTex.wrapS = bumpTex.wrapT = THREE.RepeatWrapping;
-  bumpTex.repeat.set(220, 220);
+  bumpTex.repeat.set(170, 170);
   bumpTex.anisotropy = maxAnisotropy;
 
   return { detailTex, bumpTex };
@@ -87,17 +133,32 @@ function createTerrainDetailTextures(maxAnisotropy) {
 function createWaterNormalMap(maxAnisotropy) {
   const size = 512;
   const hMap = new Float32Array(size * size);
+  const rand = makeRand(40419);
+
+  // Sum 12 randomized periodic wave components at varied angles to prevent diagonal stripe moire
+  const waves = [];
+  for (let w = 0; w < 12; w++) {
+    const freqScale = w < 4 ? 2 : w < 8 ? 5 : 9;
+    let kx = Math.round((rand() - 0.5) * 2 * freqScale);
+    let ky = Math.round((rand() - 0.5) * 2 * freqScale);
+    if (kx === 0 && ky === 0) kx = freqScale;
+    waves.push({
+      kx,
+      ky,
+      phase: rand() * Math.PI * 2,
+      amp: 1 / (1 + Math.hypot(kx, ky) * 0.65),
+    });
+  }
 
   for (let y = 0; y < size; y++) {
     const v = (y / size) * Math.PI * 2;
     for (let x = 0; x < size; x++) {
       const u = (x / size) * Math.PI * 2;
-      const h =
-        Math.sin(u * 3 + Math.cos(v * 2)) * 0.34 +
-        Math.cos(v * 4 - Math.sin(u * 3)) * 0.28 +
-        Math.sin((u * 6 + v * 5)) * 0.18 +
-        Math.cos((u * 9 - v * 8)) * 0.12 +
-        Math.sin(u * 14 + v * 11) * 0.08;
+      let h = 0;
+      for (let w = 0; w < waves.length; w++) {
+        const wv = waves[w];
+        h += Math.sin(u * wv.kx + v * wv.ky + wv.phase) * wv.amp;
+      }
       hMap[y * size + x] = h;
     }
   }
@@ -107,7 +168,7 @@ function createWaterNormalMap(maxAnisotropy) {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(size, size);
-  const strength = 2.8;
+  const strength = 1.9;
 
   for (let y = 0; y < size; y++) {
     const ym = (y - 1 + size) % size;
@@ -132,7 +193,7 @@ function createWaterNormalMap(maxAnisotropy) {
   ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(96, 96);
+  tex.repeat.set(42, 42);
   tex.anisotropy = maxAnisotropy;
   return tex;
 }
@@ -225,19 +286,21 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
   }
 
   const { detailTex, bumpTex } = createTerrainDetailTextures(maxAniso);
+  const terrainShaderQuality = { value: 2.0 };
 
   const terrainMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.92,
     metalness: 0.02,
     bumpMap: bumpTex,
-    bumpScale: 0.16,
+    bumpScale: 0.42,
   });
 
   terrainMat.onBeforeCompile = (shader) => {
     shader.uniforms.uSplatRgb = { value: splatRgbTex };
     shader.uniforms.uSplatRoad = { value: splatRoadTex };
     shader.uniforms.uDetailTex = { value: detailTex };
+    shader.uniforms.uTerrainQuality = terrainShaderQuality;
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -262,52 +325,130 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
         uniform sampler2D uSplatRgb;
         uniform sampler2D uSplatRoad;
         uniform sampler2D uDetailTex;
+        uniform float uTerrainQuality;
         varying vec2 vTerrainUv;
         varying vec3 vTerrainWorldPos;
-        varying vec3 vTerrainWorldNormal;`
+        varying vec3 vTerrainWorldNormal;
+
+        float tHash(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.5);
+          return fract(p.x * p.y);
+        }
+
+        float tNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(tHash(i), tHash(i + vec2(1.0, 0.0)), u.x),
+            mix(tHash(i + vec2(0.0, 1.0)), tHash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float tFbm(vec2 p) {
+          float s = 0.0;
+          float a = 0.5;
+          mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+          for (int i = 0; i < 3; i++) {
+            s += a * tNoise(p);
+            p = rot * p * 2.07;
+            a *= 0.5;
+          }
+          return s;
+        }`
       )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
         vec3 splat = texture2D(uSplatRgb, vTerrainUv).rgb;
         float roadMask = texture2D(uSplatRoad, vTerrainUv).r;
-        float totalW = splat.r + splat.g + splat.b + roadMask + 0.0001;
-        splat /= totalW;
-        roadMask /= totalW;
+        float splatSum = splat.r + splat.g + splat.b + 0.0001;
+        splat /= splatSum;
 
-        vec3 dNear = texture2D(uDetailTex, vTerrainUv * 240.0).rgb;
-        vec3 dMid  = texture2D(uDetailTex, vTerrainUv * 54.0).rgb;
-        vec3 dFar  = texture2D(uDetailTex, vTerrainUv * 12.0).rgb;
+        // World-space multi-scale detail + non-repeating procedural FBM (zero grid tiling)
+        vec3 dNear = texture2D(uDetailTex, vTerrainWorldPos.xz * (uTerrainQuality > 0.5 ? 0.24 : 0.11)).rgb;
+        vec3 dMid = uTerrainQuality > 0.5 ? texture2D(uDetailTex, vTerrainWorldPos.xz * 0.052).rgb : vec3(0.5);
+        vec3 dFar = uTerrainQuality > 1.5 ? texture2D(uDetailTex, vTerrainWorldPos.xz * 0.012).rgb : dMid;
 
-        vec3 dirtCol = mix(vec3(0.41, 0.34, 0.23), vec3(0.50, 0.42, 0.29), dMid.b) * (0.76 + 0.48 * dNear.b) * (0.90 + 0.20 * dFar.r);
-        vec3 groundCol = mix(vec3(0.32, 0.29, 0.21), vec3(0.39, 0.36, 0.26), dMid.r) * (0.75 + 0.50 * dNear.r) * (0.90 + 0.20 * dFar.b);
-        vec3 grassCol = mix(vec3(0.18, 0.36, 0.11), vec3(0.34, 0.55, 0.18), dFar.r * 0.65 + dMid.r * 0.35) * (0.74 + 0.52 * dNear.r);
-        float roadEdge = smoothstep(0.15, 0.58, roadMask);
-        vec3 asphaltCol = mix(vec3(0.24, 0.23, 0.22), vec3(0.16, 0.17, 0.19), roadEdge) * (0.80 + 0.40 * dNear.g) * (0.93 + 0.14 * dMid.g);
+        float macroPatch = uTerrainQuality > 0.5 ? tFbm(vTerrainWorldPos.xz * 0.038) : 0.5;
+        float mesoPatch = uTerrainQuality > 0.5 ? tFbm(vTerrainWorldPos.xz * 0.28 + 11.3) : 0.5;
+        float edgeBreak = uTerrainQuality > 0.5 ? (mesoPatch - 0.5) * 0.14 : 0.0;
 
-        vec3 baseCol = dirtCol * splat.r + groundCol * splat.g + grassCol * splat.b + asphaltCol * roadMask;
+        vec3 dirtCol = mix(vec3(0.28, 0.20, 0.12), vec3(0.42, 0.31, 0.19), macroPatch * 0.65 + dMid.b * 0.35) * (0.76 + 0.48 * dNear.b);
+        vec3 groundCol = mix(vec3(0.20, 0.18, 0.11), vec3(0.30, 0.26, 0.16), dMid.r * 0.55 + macroPatch * 0.45) * (0.76 + 0.48 * dNear.r);
+
+        // Rich multi-tone sunlit meadow (deep forest clover <-> warm olive-emerald pasture)
+        vec3 deepMeadow = vec3(0.085, 0.215, 0.045);
+        vec3 lushGrass = vec3(0.165, 0.345, 0.075);
+        vec3 sunlitGrass = vec3(0.265, 0.435, 0.105);
+        vec3 grassBase = mix(deepMeadow, lushGrass, smoothstep(0.22, 0.72, macroPatch * 0.65 + dFar.r * 0.35));
+        grassBase = mix(grassBase, sunlitGrass, smoothstep(0.52, 0.88, mesoPatch * 0.60 + dMid.r * 0.40) * 0.72);
+        vec3 grassCol = grassBase * (0.76 + 0.48 * dNear.r);
+
+        vec3 baseCol = dirtCol * splat.r + groundCol * splat.g + grassCol * splat.b;
 
         float shoreBlend = 1.0 - smoothstep(1.9, 3.8, vTerrainWorldPos.y);
-        vec3 sandCol = mix(vec3(0.62, 0.56, 0.42), vec3(0.55, 0.49, 0.37), dMid.b) * (0.84 + 0.32 * dNear.b);
+        vec3 sandCol = mix(vec3(0.52, 0.45, 0.32), vec3(0.42, 0.35, 0.24), dMid.b) * (0.82 + 0.36 * dNear.b);
         float wetShore = 1.0 - smoothstep(1.55, 2.38, vTerrainWorldPos.y);
-        sandCol *= mix(1.0, 0.64, wetShore);
-        baseCol = mix(baseCol, sandCol, shoreBlend * (1.0 - roadMask * 0.85));
+        sandCol *= mix(1.0, 0.56, wetShore);
+        baseCol = mix(baseCol, sandCol, shoreBlend * (1.0 - smoothstep(0.18, 0.55, roadMask) * 0.92));
+
+        // Crisp dark charcoal-slate asphalt + organic earthy gravel shoulder (eliminates blurry pale halo)
+        float perturbedRoad = clamp(roadMask + edgeBreak * smoothstep(0.06, 0.55, roadMask), 0.0, 1.0);
+        float roadAlpha = smoothstep(0.26, 0.52, perturbedRoad);
+        float roadCenter = smoothstep(0.52, 0.88, perturbedRoad);
+        float vergeBand = smoothstep(0.12, 0.25, perturbedRoad) * (1.0 - smoothstep(0.27, 0.46, perturbedRoad));
+        vec3 vergeCol = mix(vec3(0.15, 0.13, 0.095), vec3(0.24, 0.21, 0.16), dNear.b) * (0.82 + 0.36 * mesoPatch);
+
+        float tarmacPatch = mix(0.84, 1.14, macroPatch * 0.55 + dMid.g * 0.45);
+        vec3 edgeAsphalt = vec3(0.135, 0.140, 0.150);
+        vec3 wornAsphalt = vec3(0.088, 0.092, 0.102);
+        vec3 asphaltCol = mix(edgeAsphalt, wornAsphalt, roadCenter) * tarmacPatch * (0.80 + 0.42 * dNear.g);
+
+        baseCol = mix(baseCol, vergeCol, vergeBand * 0.82);
+        baseCol = mix(baseCol, asphaltCol, roadAlpha);
 
         float slope = 1.0 - clamp(vTerrainWorldNormal.y, 0.0, 1.0);
-        float rockMask = smoothstep(0.13, 0.33, slope);
-        float strata = 0.80 + 0.20 * sin(vTerrainWorldPos.y * 2.5 + dFar.b * 4.5 + dMid.b * 2.0);
-        vec3 cliffCol = mix(vec3(0.32, 0.31, 0.29), vec3(0.42, 0.40, 0.38), dMid.b) * (0.72 + 0.54 * dNear.b) * strata;
-        baseCol = mix(baseCol, cliffCol, rockMask * 0.92);
+        float rockMask = smoothstep(0.11, 0.29, slope);
+        float strata = uTerrainQuality > 1.5
+          ? 0.72 + 0.28 * sin(vTerrainWorldPos.y * 2.9 + dFar.b * 5.2 + macroPatch * 3.4)
+          : 0.90;
+        vec3 cliffCol = mix(vec3(0.21, 0.20, 0.19), vec3(0.36, 0.34, 0.31), dMid.b) * (0.68 + 0.62 * dNear.b) * strata;
+        baseCol = mix(baseCol, cliffCol, rockMask * (1.0 - roadAlpha * 0.72) * 0.94);
+
+        float tMicroH = mix(dNear.r * 0.48 + mesoPatch * 0.34 + dMid.r * 0.18, dNear.b * 0.62 + strata * 0.38, rockMask);
+        tMicroH = mix(tMicroH, dNear.g * 0.42, roadAlpha);
+        float tRoadAlpha = roadAlpha;
 
         diffuseColor.rgb *= baseCol;`
       )
       .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        if (uTerrainQuality > 0.5) {
+          vec3 dPdx = dFdx(vViewPosition);
+          vec3 dPdy = dFdy(vViewPosition);
+          float dHdx = dFdx(tMicroH);
+          float dHdy = dFdy(tMicroH);
+          vec3 surfGrad = cross(normal, dPdy) * dHdx + cross(dPdx, normal) * dHdy;
+          float det = dot(dPdx, dPdx) + dot(dPdy, dPdy);
+          if (det > 1e-8) {
+            float reliefAmt = mix(0.32, 0.52, step(1.5, uTerrainQuality)) * mix(1.0, 0.34, tRoadAlpha);
+            normal = normalize(normal - surfGrad * (reliefAmt / sqrt(det)));
+          }
+        }`
+      )
+      .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        float rRoad = texture2D(uSplatRoad, vTerrainUv).r;
-        float rWet = 1.0 - smoothstep(1.65, 2.45, vTerrainWorldPos.y);
-        roughnessFactor = mix(roughnessFactor, 0.76, smoothstep(0.25, 0.7, rRoad));
-        roughnessFactor = mix(roughnessFactor, 0.26, rWet * 0.78);`
+        if (uTerrainQuality > 0.5) {
+          float rRoad = texture2D(uSplatRoad, vTerrainUv).r;
+          float rWet = 1.0 - smoothstep(1.65, 2.45, vTerrainWorldPos.y);
+          roughnessFactor = mix(roughnessFactor, 0.78, smoothstep(0.24, 0.65, rRoad));
+          roughnessFactor = mix(roughnessFactor, 0.26, rWet * 0.78);
+        }`
       );
   };
 
@@ -317,23 +458,31 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
   const tileQuads = (N - 1) / 4; // 128
   const tileVerts = tileQuads + 1; // 129
 
-  const sharedTileIdx = new Uint16Array(tileQuads * tileQuads * 6);
-  let tk = 0;
-  for (let tz = 0; tz < tileQuads; tz++) {
-    for (let tx = 0; tx < tileQuads; tx++) {
-      const a = tz * tileVerts + tx;
-      const b = a + 1;
-      const c = a + tileVerts;
-      const d = c + 1;
-      sharedTileIdx[tk++] = a;
-      sharedTileIdx[tk++] = b;
-      sharedTileIdx[tk++] = c;
-      sharedTileIdx[tk++] = b;
-      sharedTileIdx[tk++] = d;
-      sharedTileIdx[tk++] = c;
+  function buildStridedTileIndex(stride) {
+    const q = tileQuads / stride;
+    const idx = new Uint16Array(q * q * 6);
+    let tk = 0;
+    for (let tz = 0; tz < tileQuads; tz += stride) {
+      for (let tx = 0; tx < tileQuads; tx += stride) {
+        const a = tz * tileVerts + tx;
+        const b = a + stride;
+        const c = a + tileVerts * stride;
+        const d = c + stride;
+        idx[tk++] = a;
+        idx[tk++] = b;
+        idx[tk++] = c;
+        idx[tk++] = b;
+        idx[tk++] = d;
+        idx[tk++] = c;
+      }
     }
+    return new THREE.BufferAttribute(idx, 1);
   }
-  const sharedTileIdxAttr = new THREE.BufferAttribute(sharedTileIdx, 1);
+
+  const fullTileIdxAttr = buildStridedTileIndex(1);
+  const halfTileIdxAttr = buildStridedTileIndex(2);
+  const quarterTileIdxAttr = buildStridedTileIndex(4);
+  const tileGeos = [];
 
   for (let cz = 0; cz < 4; cz++) {
     const gzStart = cz * tileQuads;
@@ -368,8 +517,9 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
       tileGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
       tileGeo.setAttribute('normal', new THREE.BufferAttribute(tNrm, 3));
       tileGeo.setAttribute('uv', new THREE.BufferAttribute(tUv, 2));
-      tileGeo.setIndex(sharedTileIdxAttr);
+      tileGeo.setIndex(fullTileIdxAttr);
       tileGeo.computeBoundingSphere();
+      tileGeos.push(tileGeo);
 
       const tileMesh = new THREE.Mesh(tileGeo, terrainMat);
       tileMesh.receiveShadow = true;
@@ -403,6 +553,9 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
   // Remastered animated ocean with real wave normalMap + shoreline depth foam
   const waterNormalTex = createWaterNormalMap(maxAniso);
   const waterTime = { value: 0 };
+  const waterGlint = { value: 0 };
+  const waterFastUniform = { value: 0 };
+  const waterSunDir = { value: new THREE.Vector3(0.4, 0.7, 0.5).normalize() };
   const waterMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     normalMap: waterNormalTex,
@@ -420,6 +573,9 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
     shader.uniforms.uBathTex = { value: bathTex };
     shader.uniforms.uWaterLevel = { value: terrainMeta.waterLevel };
     shader.uniforms.uSizeXZ = { value: size };
+    shader.uniforms.uWaterGlint = waterGlint;
+    shader.uniforms.uWaterFast = waterFastUniform;
+    shader.uniforms.uSunDir = waterSunDir;
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -444,6 +600,9 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
         uniform sampler2D uBathTex;
         uniform float uWaterLevel;
         uniform float uSizeXZ;
+        uniform float uWaterGlint;
+        uniform float uWaterFast;
+        uniform vec3 uSunDir;
         varying vec3 vWaterWorld;`
       )
       .replace(
@@ -464,12 +623,33 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
         waterCol = mix(waterCol, deepOcean, deepT);
 
         float foamZone = 1.0 - smoothstep(0.0, 0.72, waterDepth);
-        float ripple = 0.5 + 0.5 * sin(waterDepth * 20.0 - uTime * 2.8 + sin(vWaterWorld.x * 0.35 + vWaterWorld.z * 0.35));
-        float foam = foamZone * smoothstep(0.32, 0.85, ripple + foamZone * 0.45);
-        waterCol = mix(waterCol, vec3(0.86, 0.93, 0.96), foam * 0.75);
+        if (uWaterFast < 0.5) {
+          float ripple = 0.5 + 0.5 * sin(waterDepth * 20.0 - uTime * 2.8 + sin(vWaterWorld.x * 0.35 + vWaterWorld.z * 0.35));
+          float foam = foamZone * smoothstep(0.32, 0.85, ripple + foamZone * 0.45);
+          waterCol = mix(waterCol, vec3(0.86, 0.93, 0.96), foam * 0.75);
+        } else {
+          waterCol = mix(waterCol, vec3(0.76, 0.88, 0.92), foamZone * 0.42);
+        }
+
+        if (uWaterGlint > 0.5) {
+          vec3 viewVec = cameraPosition - vWaterWorld;
+          float camDist = length(viewVec);
+          vec3 viewDir = viewVec / max(0.001, camDist);
+          float distFade = 1.0 - smoothstep(120.0, 520.0, camDist);
+          float fresnel = pow(1.0 - max(dot(viewDir, vec3(0.0, 1.0, 0.0)), 0.0), 3.6);
+          waterCol = mix(waterCol, vec3(0.24, 0.52, 0.72), fresnel * 0.56);
+          float wnx = (cos(vWaterWorld.x * 0.47 + vWaterWorld.z * 0.19 + uTime * 1.6) * 0.08 +
+                       sin(vWaterWorld.z * 0.81 - vWaterWorld.x * 0.27 - uTime * 1.3) * 0.05) * distFade;
+          float wnz = (sin(vWaterWorld.z * 0.63 - vWaterWorld.x * 0.21 - uTime * 1.45) * 0.08 +
+                       cos(vWaterWorld.x * 0.57 + vWaterWorld.z * 0.31 + uTime * 1.1) * 0.05) * distFade;
+          vec3 microN = normalize(vec3(wnx, 1.0, wnz));
+          vec3 reflDir = reflect(-viewDir, microN);
+          float spec = pow(max(dot(reflDir, normalize(uSunDir)), 0.0), 140.0);
+          waterCol += vec3(1.35, 1.18, 0.90) * spec * (0.45 + 0.95 * distFade);
+        }
 
         diffuseColor.rgb = waterCol;
-        diffuseColor.a = mix(0.66, 0.90, smoothstep(0.0, 2.2, waterDepth));`
+        diffuseColor.a = mix(0.66, 0.92, smoothstep(0.0, 2.2, waterDepth));`
       );
   };
 
@@ -514,10 +694,68 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
   outerWater.position.y = terrainMeta.waterLevel;
   waterMesh.add(outerWater);
 
-  function updateWater(dt, elapsed) {
+  let waterAnimEnabled = true;
+  function updateWater(dt, elapsed, sunDir) {
+    if (sunDir) waterSunDir.value.copy(sunDir);
+    if (!waterAnimEnabled) return;
     waterNormalTex.offset.x = (waterNormalTex.offset.x + dt * 0.014) % 1;
     waterNormalTex.offset.y = (waterNormalTex.offset.y + dt * 0.009) % 1;
     waterTime.value = elapsed;
+  }
+
+  const terrainTextures = [splatRgbTex, splatRoadTex, detailTex, bumpTex, waterNormalTex];
+  let currentAniso = maxAniso;
+  let currentLod = 'full';
+  function setQuality({
+    terrainLod = 'full',
+    terrainShaderLevel = 2,
+    terrainBump = true,
+    waterShadows = true,
+    waterAnimated = true,
+    waterFast = false,
+    waterSunGlint = false,
+    anisotropy = 4,
+  } = {}) {
+    const targetAniso = Math.max(1, Math.min(maxAniso, anisotropy));
+    if (targetAniso !== currentAniso) {
+      currentAniso = targetAniso;
+      for (let i = 0; i < terrainTextures.length; i++) {
+        terrainTextures[i].anisotropy = targetAniso;
+        terrainTextures[i].needsUpdate = true;
+      }
+    }
+    terrainShaderQuality.value = terrainShaderLevel;
+
+    const nextLod =
+      terrainLod === 'quarter' ? 'quarter' : terrainLod === 'half' ? 'half' : 'full';
+    if (nextLod !== currentLod) {
+      currentLod = nextLod;
+      const attr =
+        nextLod === 'quarter'
+          ? quarterTileIdxAttr
+          : nextLod === 'half'
+            ? halfTileIdxAttr
+            : fullTileIdxAttr;
+      for (let i = 0; i < tileGeos.length; i++) {
+        tileGeos[i].setIndex(attr);
+      }
+    }
+    const wantBump = Boolean(terrainBump) ? bumpTex : null;
+    if (terrainMat.bumpMap !== wantBump) {
+      terrainMat.bumpMap = wantBump;
+      terrainMat.needsUpdate = true;
+    }
+    waterAnimEnabled = Boolean(waterAnimated);
+    waterFastUniform.value = waterFast ? 1.0 : 0.0;
+    waterGlint.value = waterSunGlint ? 1.0 : 0.0;
+    const wantWaterNrm = waterAnimEnabled && !waterFast ? waterNormalTex : null;
+    if (waterMat.normalMap !== wantWaterNrm) {
+      waterMat.normalMap = wantWaterNrm;
+      waterMat.roughness = waterFast ? 0.28 : waterAnimEnabled ? 0.11 : 0.24;
+      waterMat.envMapIntensity = waterFast ? 0.0 : waterAnimEnabled ? 1.5 : 0.35;
+      waterMat.needsUpdate = true;
+    }
+    innerWater.receiveShadow = Boolean(waterShadows);
   }
 
   function setWaterShadows(enabled) {
@@ -530,6 +768,8 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
     groundAt,
     updateWater,
     setWaterShadows,
+    setQuality,
     splatRoadImage: splatRoadTex.image,
+    splatRgbImage: splatRgbTex.image,
   };
 }
