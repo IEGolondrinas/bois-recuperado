@@ -1,0 +1,24 @@
+{
+  "width": 513,
+  "height": 513,
+  "worldSize": 1000,
+  "heightScale": 600,
+  "heightEncoding": "uint16-le normalized by 65535",
+  "terrainOrigin": [
+    -500,
+    0,
+    -500
+  ],
+  "heightMinRaw": 0,
+  "heightMaxRaw": 2337,
+  "splatLayers": [
+    "dirt.png",
+    "ground.png",
+    "grass.png",
+    "Road.png"
+  ],
+  "textureRepeatApprox": 32,
+  "terrainHeightScale": 600,
+  "terrainSizeXZ": 1000,
+  "note": "Height scale/texture orientation are provisional and may need calibration against original Unity scene."
+}

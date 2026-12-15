@@ -1,0 +1,9 @@
+BoisCounty Explorer Combined - Build91
+
+Incluye terreno reconstruido (heightmap + textura compuesta) y 2011 instancias de mallas extraídas.
+
+Ejecutar: python -m http.server 8000 y abrir http://localhost:8000
+
+Controles: WASD, ratón, Shift, Esc.
+
+Limitaciones: escala vertical del terreno y orientación de textura son aproximadas; modelos usan materiales provisionales y no aplican rotaciones originales. No es el juego original ni incluye físicas/vehículos/sonidos. Se requiere internet para cargar Three.js desde CDN.
