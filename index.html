@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bois Recuperado — Build91</title>
+  <meta name="description" content="Explorador 3D de terreno BoisCounty y laboratorio de mapas Build91 en Three.js.">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #0b1220;
+      color: #e7eef9;
+      font: 15px/1.5 system-ui, Segoe UI, sans-serif;
+      padding: 24px;
+    }
+    main {
+      width: min(760px, 100%);
+      background: #111c2d;
+      border: 1px solid #26364d;
+      border-radius: 14px;
+      padding: 28px;
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p { margin: 0 0 20px; color: #91a4bd; }
+    .cards { display: grid; gap: 12px; }
+    a.card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background: #16253b;
+      border: 1px solid #2d4463;
+      border-radius: 10px;
+      padding: 16px 18px;
+      transition: border-color .15s, background .15s;
+    }
+    a.card:hover {
+      border-color: #56b4ff;
+      background: #1b2f4a;
+    }
+    .card strong { display: block; font-size: 16px; margin-bottom: 4px; color: #fff; }
+    .card span { font-size: 13px; color: #a9bdd5; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Bois Recuperado — Build91</h1>
+    <p>Selecciona uno de los visores o herramientas experimentales del repositorio:</p>
+    <div class="cards">
+      <a class="card" href="/experiments/Bois%20terrain/">
+        <strong>BoisCounty — Explorador combinado (Terreno)</strong>
+        <span>Visor 3D en primera persona con heightmap, textura compuesta y plano de agua.</span>
+      </a>
+      <a class="card" href="/experiments/build91-map-lab/">
+        <strong>Bois.io — Map Lab (Build91)</strong>
+        <span>Editor de escena 3D en Three.js para importar modelos GLB/GLTF/OBJ, texturas y exportar GLB/JSON.</span>
+      </a>
+      <a class="card" href="/experiments/boiscounty-optimized/">
+        <strong>BoisCounty Optimized — Nota de paquete</strong>
+        <span>Información sobre el visor optimizado de Build91 y sus metadatos de escena.</span>
+      </a>
+    </div>
+  </main>
+</body>
+</html>

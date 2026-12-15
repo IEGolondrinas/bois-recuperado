@@ -24,6 +24,7 @@ main{display:grid;grid-template-columns:250px 1fr 270px;min-height:0}.panel{back
 <section id="viewport"><div id="hint">Vista 3D · Escena inicial vacía · Usa + Caja para comenzar</div></section>
 <aside class="panel right"><div class="section"><h2>Inspector</h2><div id="selectedName" class="muted">Ningún objeto seleccionado</div><div id="transform" class="hidden"><h2 style="margin-top:16px">Posición</h2><div id="pos"></div><h2 style="margin-top:16px">Rotación (°)</h2><div id="rot"></div><h2 style="margin-top:16px">Escala</h2><div id="scale"></div></div></div><div class="section"><h2>Referencia</h2><div class="muted">Build91 · Archivo de datos recibido: webgl.data.unityweb. El paquete contiene un archivo UnityFS llamado <b>data.unity3d</b>. Para obtener el mapa real aún falta extraer sus escenas y assets.</div></div><div class="section"><h2>Guardado</h2><button id="save" class="full">Guardar proyecto JSON</button><label class="filebtn full">Cargar proyecto JSON<input id="loadProject" type="file" accept=".json"></label><div id="status"></div></div></aside>
 </main></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
