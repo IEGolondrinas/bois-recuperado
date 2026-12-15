@@ -452,6 +452,7 @@ export function createNightLights(scene, streetlamps = []) {
 
   const nearestIdx = new Int32Array(POOL_SIZE);
   const nearestDistSq = new Float64Array(POOL_SIZE);
+  let allowShadows = true;
 
   function updateNightLights(elapsed, playerPos, nightFactor) {
     const active = nightFactor > 0.02;
@@ -517,7 +518,7 @@ export function createNightLights(scene, streetlamps = []) {
           sp.shadow.camera.far = a.distance;
           sp.shadow.camera.updateProjectionMatrix();
         }
-        sp.castShadow = lgt.intensity > 0.5 && !a.pulse;
+        sp.castShadow = allowShadows && lgt.intensity > 0.5 && !a.pulse;
       }
     }
   }
@@ -526,5 +527,11 @@ export function createNightLights(scene, streetlamps = []) {
     nightGroup,
     lampCount,
     updateNightLights,
+    setAllowShadows: (enabled) => {
+      allowShadows = Boolean(enabled);
+      if (!allowShadows) {
+        for (let i = 0; i < SHADOW_SLOTS; i++) shadowSpots[i].castShadow = false;
+      }
+    },
   };
 }

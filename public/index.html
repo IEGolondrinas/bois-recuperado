@@ -70,6 +70,166 @@
       background: rgba(30, 88, 134, 0.45);
       border: 1px solid rgba(102, 178, 238, 0.35);
     }
+    #hud-fps {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: #cde8dc;
+    }
+    #hud-fps-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4cd98c;
+      box-shadow: 0 0 8px rgba(76, 217, 140, 0.7);
+      flex-shrink: 0;
+    }
+    #hud-fps-dot.warn {
+      background: #f5b041;
+      box-shadow: 0 0 8px rgba(245, 176, 65, 0.7);
+    }
+    #hud-fps-dot.bad {
+      background: #ff5c6c;
+      box-shadow: 0 0 8px rgba(255, 92, 108, 0.8);
+    }
+    #btn-perf {
+      padding: 3px 8px;
+      font-size: 11px;
+    }
+    #perf-panel {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      width: 288px;
+      padding: 11px 12px;
+      background: rgba(11, 19, 30, 0.90);
+      border: 1px solid rgba(116, 152, 184, 0.40);
+      border-radius: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+    #perf-panel.hidden {
+      display: none;
+    }
+    .perf-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .perf-title {
+      font-weight: 700;
+      color: #ffffff;
+      font-size: 12px;
+      letter-spacing: 0.2px;
+    }
+    #perf-thermal {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(45, 145, 98, 0.25);
+      border: 1px solid rgba(76, 217, 140, 0.45);
+      color: #8af0b8;
+    }
+    #perf-thermal.warm {
+      background: rgba(186, 122, 34, 0.25);
+      border-color: rgba(245, 176, 65, 0.48);
+      color: #ffd085;
+    }
+    #perf-thermal.hot {
+      background: rgba(186, 45, 62, 0.28);
+      border-color: rgba(255, 92, 108, 0.55);
+      color: #ff9ea8;
+    }
+    .perf-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+    .perf-stat {
+      background: rgba(20, 35, 52, 0.72);
+      border: 1px solid rgba(92, 130, 162, 0.24);
+      border-radius: 7px;
+      padding: 5px 6px;
+    }
+    .perf-stat .k {
+      display: block;
+      font-size: 10px;
+      color: #8ab0cd;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .perf-stat .v {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 600;
+      color: #f0f6fb;
+    }
+    #perf-spark {
+      width: 100%;
+      height: 46px;
+      border-radius: 7px;
+      border: 1px solid rgba(92, 130, 162, 0.30);
+      display: block;
+    }
+    .perf-meta {
+      font-size: 11px;
+      color: #a4c1d7;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .perf-gpu {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #82a6c2;
+      font-size: 10px;
+    }
+    .perf-section-label {
+      font-size: 10px;
+      color: #8ab0cd;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 3px;
+    }
+    .perf-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .perf-row .btn {
+      flex: 1 1 auto;
+      padding: 4px 6px;
+      font-size: 11px;
+      text-align: center;
+    }
+    .perf-actions {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .perf-actions .btn {
+      flex: 1;
+      font-size: 11px;
+      padding: 5px 7px;
+    }
+    #perf-toast {
+      font-size: 11px;
+      color: #8af0b8;
+      min-height: 15px;
+    }
     #dock-wrap {
       position: fixed;
       bottom: 14px;
@@ -250,8 +410,9 @@
       font-size: 13px;
     }
     @media (max-width: 720px) {
-      #hud-top { top: 10px; left: 10px; right: 10px; justify-content: space-between; gap: 6px; padding: 7px 10px; }
+      #hud-top { top: 10px; left: 10px; right: 10px; justify-content: space-between; gap: 6px; padding: 7px 10px; flex-wrap: wrap; }
       #coords { font-size: 11px; }
+      #perf-panel { top: 64px; right: 10px; width: calc(100vw - 20px); max-width: 310px; }
     }
   </style>
 </head>
@@ -263,7 +424,57 @@
     <span class="sep"></span>
     <span id="coords">X 0 · Z 36 · Alt 12.0 m</span>
     <span id="mode-badge">Caminar</span>
+    <span class="sep"></span>
+    <span id="hud-fps"><span id="hud-fps-dot"></span><span id="hud-fps-text">-- FPS</span></span>
+    <button id="btn-perf" class="btn active" type="button">Telemetría (T)</button>
   </div>
+
+  <aside id="perf-panel" aria-label="Telemetría y optimización para laptop">
+    <div class="perf-head">
+      <span class="perf-title">Telemetría &amp; Laptop</span>
+      <span id="perf-thermal">Fresco</span>
+    </div>
+
+    <div class="perf-grid">
+      <div class="perf-stat"><span class="k">FPS / 1% Low</span><span class="v" id="stat-fps">-- / --</span></div>
+      <div class="perf-stat"><span class="k">Frame / Pico</span><span class="v" id="stat-ms">-- / --</span></div>
+      <div class="perf-stat"><span class="k">Tirones 10s</span><span class="v" id="stat-stutter">0</span></div>
+    </div>
+
+    <canvas id="perf-spark" width="264" height="46"></canvas>
+
+    <div class="perf-meta">
+      <div id="stat-draw">Calls -- · Tris --</div>
+      <div id="stat-res">Res -- · DPR -- · Cuello: --</div>
+      <div id="stat-gpu" class="perf-gpu">GPU: detectando...</div>
+    </div>
+
+    <div>
+      <div class="perf-section-label">Perfil de Laptop (Térmico)</div>
+      <div class="perf-row" id="quality-presets">
+        <button class="btn" data-preset="ultra" type="button">Ultra</button>
+        <button class="btn active" data-preset="balanced" type="button">Equilibrado</button>
+        <button class="btn" data-preset="eco" type="button">Laptop Eco</button>
+        <button class="btn" data-preset="cold" type="button">Modo Frío</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="perf-section-label">Límite FPS (Baja calor y ventilador)</div>
+      <div class="perf-row" id="fps-caps">
+        <button class="btn" data-cap="0" type="button">Max</button>
+        <button class="btn active" data-cap="60" type="button">60</button>
+        <button class="btn" data-cap="45" type="button">45</button>
+        <button class="btn" data-cap="30" type="button">30</button>
+      </div>
+    </div>
+
+    <div class="perf-actions">
+      <button id="btn-auto-adapt" class="btn active" type="button">Auto-Laptop: ON</button>
+      <button id="btn-copy-report" class="btn" type="button">Copiar reporte</button>
+    </div>
+    <div id="perf-toast"></div>
+  </aside>
 
   <div id="dock-wrap">
     <button id="dock-toggle" type="button">Panel (H) ▼</button>
@@ -307,6 +518,7 @@
         <span><kbd>Shift</kbd> Correr</span>
         <span><kbd>Espacio</kbd> Saltar / Subir</span>
         <span><kbd>V</kbd> Vuelo libre</span>
+        <span><kbd>T</kbd> Telemetría</span>
         <span><kbd>H</kbd> Ocultar panel</span>
       </div>
       <div class="progress-wrap">

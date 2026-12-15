@@ -3,6 +3,7 @@ import { createTerrainAndWater } from './terrain.js';
 import { createWorld } from './world.js';
 import { createSkyAndLighting } from './atmosphere.js';
 import { createNightLights } from './nightlights.js';
+import { QUALITY_PRESETS, createTelemetrySystem } from './telemetry.js';
 
 const view = document.getElementById('view');
 const coordsEl = document.getElementById('coords');
@@ -23,6 +24,24 @@ const btnLayerTrees = document.getElementById('layer-trees');
 const btnLayerWater = document.getElementById('layer-water');
 const lightButtons = document.querySelectorAll('[data-light]');
 
+const hudFpsDot = document.getElementById('hud-fps-dot');
+const hudFpsText = document.getElementById('hud-fps-text');
+const btnPerf = document.getElementById('btn-perf');
+const perfPanel = document.getElementById('perf-panel');
+const perfThermalEl = document.getElementById('perf-thermal');
+const statFpsEl = document.getElementById('stat-fps');
+const statMsEl = document.getElementById('stat-ms');
+const statStutterEl = document.getElementById('stat-stutter');
+const statDrawEl = document.getElementById('stat-draw');
+const statResEl = document.getElementById('stat-res');
+const statGpuEl = document.getElementById('stat-gpu');
+const perfSpark = document.getElementById('perf-spark');
+const qualityButtons = document.querySelectorAll('[data-preset]');
+const fpsCapButtons = document.querySelectorAll('[data-cap]');
+const btnAutoAdapt = document.getElementById('btn-auto-adapt');
+const btnCopyReport = document.getElementById('btn-copy-report');
+const perfToastEl = document.getElementById('perf-toast');
+
 // Detect software WebGL rasterizers to adjust pixel ratio & frame pacing cleanly
 function detectSoftwareGl(renderer) {
   try {
@@ -42,7 +61,7 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
 });
 const isSoftwareGl = detectSoftwareGl(renderer);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1 : 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1 : 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -52,10 +71,101 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 view.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.25, 4200);
+const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.25, 1800);
 camera.rotation.order = 'YXZ';
 
 const atmosphere = createSkyAndLighting(scene, renderer, isSoftwareGl);
+
+const PERF_STORAGE_KEY = 'bois_perf_v1';
+function loadPerfPrefs() {
+  try {
+    const raw = localStorage.getItem(PERF_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+function savePerfPrefs() {
+  try {
+    localStorage.setItem(
+      PERF_STORAGE_KEY,
+      JSON.stringify({ preset: currentPresetKey, fpsCap, autoAdapt })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const savedPrefs = loadPerfPrefs();
+let currentPresetKey =
+  savedPrefs?.preset && QUALITY_PRESETS[savedPrefs.preset]
+    ? savedPrefs.preset
+    : isSoftwareGl
+      ? 'eco'
+      : 'balanced';
+let fpsCap =
+  typeof savedPrefs?.fpsCap === 'number'
+    ? savedPrefs.fpsCap
+    : QUALITY_PRESETS[currentPresetKey].defaultFpsCap;
+let autoAdapt = typeof savedPrefs?.autoAdapt === 'boolean' ? savedPrefs.autoAdapt : true;
+let activeLightKey = 'day';
+let toastTimeout = null;
+
+function showPerfToast(msg) {
+  perfToastEl.textContent = msg;
+  if (toastTimeout) clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => {
+    perfToastEl.textContent = '';
+  }, 3500);
+}
+
+const telemetry = createTelemetrySystem({
+  renderer,
+  sparkCanvas: perfSpark,
+  onAutoStepDown: (nextPreset, stats) => {
+    applyQualityPreset(nextPreset, { resetCap: true, fromAuto: true });
+    showPerfToast(
+      `Auto-Laptop → ${QUALITY_PRESETS[nextPreset].label} (${stats.fps.toFixed(0)} FPS, ${stats.stutters10s} tirones)`
+    );
+  },
+});
+
+function updatePerfControlsUi() {
+  qualityButtons.forEach((b) => b.classList.toggle('active', b.dataset.preset === currentPresetKey));
+  fpsCapButtons.forEach((b) => b.classList.toggle('active', Number(b.dataset.cap) === fpsCap));
+  btnAutoAdapt.classList.toggle('active', autoAdapt);
+  btnAutoAdapt.textContent = autoAdapt ? 'Auto-Laptop: ON' : 'Auto-Laptop: OFF';
+}
+
+function applyQualityPreset(key, { resetCap = true, fromAuto = false } = {}) {
+  const p = QUALITY_PRESETS[key] || QUALITY_PRESETS.balanced;
+  currentPresetKey = p.id;
+  if (resetCap) fpsCap = p.defaultFpsCap;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, isSoftwareGl ? Math.min(1, p.maxDpr) : p.maxDpr);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  renderer.shadowMap.enabled = p.shadows;
+  renderer.shadowMap.autoUpdate = !p.shadowSmartCache;
+  if (p.shadows) {
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  camera.far = p.farClip;
+  camera.updateProjectionMatrix();
+
+  atmosphere.setQuality(p);
+  if (worldApi) worldApi.setTreeShadows(p.treeShadows);
+  if (terrainApi) terrainApi.setWaterShadows(p.waterShadows);
+  if (nightApi) nightApi.setAllowShadows(p.nightShadows);
+
+  telemetry.setConfig({ preset: currentPresetKey, cap: fpsCap, auto: autoAdapt });
+  if (!fromAuto) telemetry.resetAutoAdaptTimer();
+  updatePerfControlsUi();
+  savePerfPrefs();
+}
 
 // Player state (pre-allocated math helpers for zero-GC render loop)
 const playerPos = new THREE.Vector3(0, 12, 36);
@@ -156,10 +266,13 @@ async function initWorld() {
     camera.position.copy(playerPos);
     camera.rotation.y = yaw;
     camera.rotation.x = pitch;
+    applyQualityPreset(currentPresetKey, { resetCap: false });
     atmosphere.updateAtmosphere(0, playerPos);
+    renderer.shadowMap.needsUpdate = true;
     renderer.compile(scene, camera);
 
     worldReady = true;
+    telemetry.resetAutoAdaptTimer();
     setProgress(100, `${manifestData.objectsTotal.toLocaleString('es')} estructuras y ${manifestData.treesTotal.toLocaleString('es')} árboles listos.`);
     btnFps.disabled = false;
     btnDrag.disabled = false;
@@ -187,6 +300,9 @@ window.addEventListener('keydown', (e) => {
     dockToggle.textContent = dockWrap.classList.contains('collapsed')
       ? 'Panel (H) ▲'
       : 'Panel (H) ▼';
+  } else if (e.code === 'KeyT') {
+    const hidden = perfPanel.classList.toggle('hidden');
+    btnPerf.classList.toggle('active', !hidden);
   }
 });
 
@@ -194,8 +310,25 @@ window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
 });
 
+function requestFpsLock() {
+  try {
+    const res = renderer.domElement.requestPointerLock?.();
+    if (res && typeof res.catch === 'function') {
+      res.catch(() => {
+        dragLookActive = true;
+      });
+    }
+  } catch {
+    dragLookActive = true;
+  }
+}
+
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === renderer.domElement;
+});
+
+document.addEventListener('pointerlockerror', () => {
+  dragLookActive = true;
 });
 
 document.addEventListener('mousemove', (e) => {
@@ -215,7 +348,7 @@ document.addEventListener('mousemove', (e) => {
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (!worldReady) return;
   if (!dragLookActive && startModal.classList.contains('hidden')) {
-    renderer.domElement.requestPointerLock?.();
+    requestFpsLock();
   } else if (dragLookActive) {
     activeDrag = true;
     lastPointerX = e.clientX;
@@ -261,7 +394,7 @@ btnFps.addEventListener('click', () => {
   if (!worldReady) return;
   dragLookActive = false;
   startModal.classList.add('hidden');
-  renderer.domElement.requestPointerLock?.();
+  requestFpsLock();
 });
 
 btnDrag.addEventListener('click', () => {
@@ -293,7 +426,9 @@ lightButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     lightButtons.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
-    atmosphere.applyPreset(btn.dataset.light);
+    activeLightKey = btn.dataset.light || 'day';
+    atmosphere.applyPreset(activeLightKey);
+    renderer.shadowMap.needsUpdate = true;
   });
 });
 
@@ -302,6 +437,7 @@ btnLayerStruct.addEventListener('click', () => {
   const next = !worldApi.structuresGroup.visible;
   worldApi.structuresGroup.visible = next;
   btnLayerStruct.classList.toggle('active', next);
+  atmosphere.markShadowsDirty();
 });
 
 btnLayerTrees.addEventListener('click', () => {
@@ -309,6 +445,7 @@ btnLayerTrees.addEventListener('click', () => {
   const next = !worldApi.treesGroup.visible;
   worldApi.treesGroup.visible = next;
   btnLayerTrees.classList.toggle('active', next);
+  atmosphere.markShadowsDirty();
 });
 
 btnLayerWater.addEventListener('click', () => {
@@ -318,10 +455,78 @@ btnLayerWater.addEventListener('click', () => {
   btnLayerWater.classList.toggle('active', next);
 });
 
-// Zero-GC render & physics loop
+btnPerf.addEventListener('click', () => {
+  const hidden = perfPanel.classList.toggle('hidden');
+  btnPerf.classList.toggle('active', !hidden);
+});
+
+qualityButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.preset;
+    applyQualityPreset(key, { resetCap: true });
+    showPerfToast(`Perfil aplicado: ${QUALITY_PRESETS[key].label}`);
+  });
+});
+
+fpsCapButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    fpsCap = Number(btn.dataset.cap) || 0;
+    telemetry.setConfig({ cap: fpsCap });
+    telemetry.resetAutoAdaptTimer();
+    updatePerfControlsUi();
+    savePerfPrefs();
+    showPerfToast(fpsCap > 0 ? `Límite fijado a ${fpsCap} FPS` : 'FPS sin límite');
+  });
+});
+
+btnAutoAdapt.addEventListener('click', () => {
+  autoAdapt = !autoAdapt;
+  telemetry.setConfig({ auto: autoAdapt });
+  telemetry.resetAutoAdaptTimer();
+  updatePerfControlsUi();
+  savePerfPrefs();
+});
+
+btnCopyReport.addEventListener('click', async () => {
+  const report = telemetry.buildReport({
+    lightPreset: activeLightKey,
+    flyMode,
+    worldReady,
+    pos: {
+      x: Number(playerPos.x.toFixed(1)),
+      y: Number(playerPos.y.toFixed(1)),
+      z: Number(playerPos.z.toFixed(1)),
+    },
+  });
+  try {
+    await navigator.clipboard.writeText(report);
+    showPerfToast('Reporte copiado al portapapeles');
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = report;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showPerfToast('Reporte copiado');
+  }
+});
+
+// Zero-GC render & physics loop with FPS pacing and tab-idle cooling
 let prevTime = performance.now();
+let lastRenderTime = 0;
 let elapsed = 0;
 let hudTimer = 0;
+let perfUiTimer = 0;
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    prevTime = performance.now();
+    lastRenderTime = 0;
+  }
+});
 
 function updatePlayer(dt) {
   if (!worldReady) return;
@@ -413,7 +618,58 @@ function updatePlayer(dt) {
   }
 }
 
+function updateTelemetryUi() {
+  const s = telemetry.getSnapshot();
+  const fpsStr = s.fps > 0 ? s.fps.toFixed(0) : '--';
+  const lowStr = s.low1Fps > 0 ? s.low1Fps.toFixed(0) : '--';
+  hudFpsText.textContent = s.fps > 0 ? `${fpsStr} FPS · ${s.avgMs.toFixed(0)}ms` : 'Cargando...';
+
+  hudFpsDot.classList.remove('warn', 'bad');
+  if (s.fps > 0 && (s.stutters10s >= 3 || s.fps < 24)) {
+    hudFpsDot.classList.add('bad');
+  } else if (s.fps > 0 && (s.stutters10s >= 1 || (s.fps < 40 && (fpsCap === 0 || fpsCap >= 45)))) {
+    hudFpsDot.classList.add('warn');
+  }
+
+  if (!perfPanel.classList.contains('hidden')) {
+    statFpsEl.textContent = `${fpsStr} / ${lowStr}`;
+    statMsEl.textContent = `${s.avgMs.toFixed(1)} / ${s.worstMs.toFixed(0)}ms`;
+    statStutterEl.textContent =
+      s.severeStutters10s > 0
+        ? `${s.stutters10s} (${s.severeStutters10s} graves)`
+        : String(s.stutters10s);
+    statDrawEl.textContent = `Calls ${s.drawCalls} · Tris ${(s.triangles / 1000).toFixed(1)}k`;
+    statResEl.textContent = `${s.width}×${s.height} · DPR ${s.dpr.toFixed(2)} · ${s.causeHint}`;
+    statGpuEl.textContent = `GPU: ${s.gpuName}`;
+
+    perfThermalEl.textContent = s.thermalState;
+    perfThermalEl.classList.remove('warm', 'hot');
+    if (s.thermalState === 'Carga Alta') perfThermalEl.classList.add('hot');
+    else if (s.thermalState === 'Moderado') perfThermalEl.classList.add('warm');
+
+    telemetry.drawSparkline();
+  }
+}
+
 function tick(now) {
+  if (isSoftwareGl) {
+    setTimeout(() => requestAnimationFrame(tick), 16);
+  } else {
+    requestAnimationFrame(tick);
+  }
+
+  if (document.hidden) return;
+
+  if (fpsCap > 0 && lastRenderTime > 0) {
+    const minInterval = 1000 / fpsCap;
+    if (now - lastRenderTime < minInterval - 1.5) {
+      return;
+    }
+  }
+  const wallMs = lastRenderTime > 0 ? now - lastRenderTime : 16.67;
+  lastRenderTime = now;
+
+  const frameStart = performance.now();
   const dt = Math.min(0.05, (now - prevTime) / 1000);
   prevTime = now;
   elapsed += dt;
@@ -426,24 +682,41 @@ function tick(now) {
 
   if (terrainApi) terrainApi.updateWater(dt, elapsed);
   if (worldApi) worldApi.updateTrees(elapsed);
-  atmosphere.updateAtmosphere(elapsed, playerPos);
+  const shadowNeeded = atmosphere.updateAtmosphere(elapsed, playerPos);
+  if (shadowNeeded && QUALITY_PRESETS[currentPresetKey].shadowSmartCache) {
+    renderer.shadowMap.needsUpdate = true;
+  }
   if (nightApi) nightApi.updateNightLights(elapsed, playerPos, atmosphere.getNightFactor());
 
+  const simDone = performance.now();
+
   hudTimer += dt;
-  if (hudTimer >= 0.1) {
+  if (hudTimer >= 0.12) {
     hudTimer = 0;
     coordsEl.textContent = `X ${playerPos.x.toFixed(0)} · Z ${playerPos.z.toFixed(0)} · Alt ${playerPos.y.toFixed(1)} m`;
   }
 
   renderer.render(scene, camera);
 
-  if (isSoftwareGl) {
-    setTimeout(() => requestAnimationFrame(tick), 16);
-  } else {
-    requestAnimationFrame(tick);
+  const frameEnd = performance.now();
+  if (worldReady) {
+    telemetry.recordFrame({
+      wallMs,
+      cpuMs: frameEnd - frameStart,
+      simMs: simDone - frameStart,
+      renderMs: frameEnd - simDone,
+      shadowUpdated: shadowNeeded,
+    });
+  }
+
+  perfUiTimer += dt;
+  if (perfUiTimer >= 0.25) {
+    perfUiTimer = 0;
+    updateTelemetryUi();
   }
 }
 
 updateModeUi();
+applyQualityPreset(currentPresetKey, { resetCap: false });
 initWorld();
 requestAnimationFrame(tick);

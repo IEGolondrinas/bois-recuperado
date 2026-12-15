@@ -1533,6 +1533,7 @@ export async function createWorld(renderer, manifest, groundAt) {
 
   const treesGroup = new THREE.Group();
   treesGroup.name = 'BoisCounty Forest';
+  const canopyMeshes = [];
 
   const dummy = new THREE.Object3D();
   const tmpColor = new THREE.Color();
@@ -1551,6 +1552,7 @@ export async function createWorld(renderer, manifest, groundAt) {
     canopyInst.name = `TreeCanopies_${s}`;
     canopyInst.castShadow = true;
     canopyInst.receiveShadow = true;
+    canopyMeshes.push(canopyInst);
 
     let minX = Infinity, minY = Infinity, minZ = Infinity;
     let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
@@ -1619,6 +1621,13 @@ export async function createWorld(renderer, manifest, groundAt) {
     treeWindTime.value = elapsed;
   }
 
+  function setTreeShadows(enabled) {
+    const val = Boolean(enabled);
+    for (let i = 0; i < canopyMeshes.length; i++) {
+      canopyMeshes[i].castShadow = val;
+    }
+  }
+
   return {
     structuresGroup,
     treesGroup,
@@ -1629,5 +1638,6 @@ export async function createWorld(renderer, manifest, groundAt) {
     sampleCeilingAt: (x, z, footY) =>
       structuresGroup.visible ? collider.sampleCeilingAt(x, z, footY) : Infinity,
     updateTrees,
+    setTreeShadows,
   };
 }

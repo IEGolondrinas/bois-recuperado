@@ -301,9 +301,17 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
   scene.add(rimLight);
 
   let currentNightFactor = 0;
+  let currentPresetKey = 'day';
+  let fogScale = 1.0;
+  let envIntensityScale = 1.0;
+  let shadowSmartDirty = true;
+  let lastSx = NaN;
+  let lastSy = NaN;
+  let lastSz = NaN;
 
   function applyPreset(key) {
-    const p = LIGHTING_PRESETS[key] || LIGHTING_PRESETS.day;
+    currentPresetKey = key || 'day';
+    const p = LIGHTING_PRESETS[currentPresetKey] || LIGHTING_PRESETS.day;
     const phi = THREE.MathUtils.degToRad(90 - p.sunElevation);
     const theta = THREE.MathUtils.degToRad(p.sunAzimuth);
     sunDir.setFromSphericalCoords(1, phi, theta).normalize();
@@ -317,7 +325,7 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
     skyUniforms.uNightFactor.value = currentNightFactor;
 
     fog.color.setHex(p.fogColor);
-    fog.density = p.fogDensity;
+    fog.density = p.fogDensity * fogScale;
     scene.background.setHex(p.skyHorizon);
 
     sunLight.color.setHex(p.sunColor);
@@ -331,8 +339,48 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
     rimLight.intensity = p.rimIntensity;
     rimLight.position.set(-sunDir.x * 300, Math.max(40, sunDir.y * 120), -sunDir.z * 300);
 
-    scene.environmentIntensity = p.envIntensity;
+    scene.environmentIntensity = p.envIntensity * envIntensityScale;
     renderer.toneMappingExposure = p.exposure;
+    shadowSmartDirty = true;
+  }
+
+  function setQuality({
+    shadows = true,
+    shadowRes = 1024,
+    shadowDist = 95,
+    farClip = 1800,
+    fogScale: nextFogScale = 1.0,
+    envIntensityScale: nextEnvScale = 1.0,
+  }) {
+    fogScale = nextFogScale;
+    envIntensityScale = nextEnvScale;
+
+    const p = LIGHTING_PRESETS[currentPresetKey] || LIGHTING_PRESETS.day;
+    fog.density = p.fogDensity * fogScale;
+    scene.environmentIntensity = p.envIntensity * envIntensityScale;
+
+    const skyScale = Math.max(0.22, (farClip * 0.85) / 2900);
+    skyDome.scale.setScalar(skyScale);
+
+    sunLight.castShadow = Boolean(shadows);
+    if (shadows) {
+      const targetRes = isSoftwareGl ? Math.min(shadowRes, 1024) : shadowRes;
+      if (sunLight.shadow.mapSize.x !== targetRes) {
+        sunLight.shadow.mapSize.set(targetRes, targetRes);
+        if (sunLight.shadow.map) {
+          sunLight.shadow.map.dispose();
+          sunLight.shadow.map = null;
+        }
+      }
+      if (sunLight.shadow.camera.right !== shadowDist) {
+        sunLight.shadow.camera.left = -shadowDist;
+        sunLight.shadow.camera.right = shadowDist;
+        sunLight.shadow.camera.top = shadowDist;
+        sunLight.shadow.camera.bottom = -shadowDist;
+        sunLight.shadow.camera.updateProjectionMatrix();
+      }
+    }
+    shadowSmartDirty = true;
   }
 
   applyPreset('day');
@@ -344,18 +392,34 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
     // Snap shadow frustum center to 2m grid to avoid shadow shimmer during movement
     const sx = Math.round(playerPos.x * 0.5) * 2;
     const sz = Math.round(playerPos.z * 0.5) * 2;
-    const sy = THREE.MathUtils.clamp(playerPos.y, 0, 120);
-    sunLight.target.position.set(sx, sy, sz);
-    sunLight.target.updateMatrixWorld();
-    sunLight.position.set(
-      sx + sunDir.x * 240,
-      sy + sunDir.y * 240,
-      sz + sunDir.z * 240
-    );
+    const sy = Math.round(THREE.MathUtils.clamp(playerPos.y, 0, 120) * 0.5) * 2;
+
+    const moved = sx !== lastSx || sy !== lastSy || sz !== lastSz;
+    if (moved) {
+      lastSx = sx;
+      lastSy = sy;
+      lastSz = sz;
+      sunLight.target.position.set(sx, sy, sz);
+      sunLight.target.updateMatrixWorld();
+      sunLight.position.set(
+        sx + sunDir.x * 240,
+        sy + sunDir.y * 240,
+        sz + sunDir.z * 240
+      );
+      shadowSmartDirty = true;
+    }
+
+    const needsShadowRefresh = shadowSmartDirty;
+    shadowSmartDirty = false;
+    return needsShadowRefresh;
   }
 
   return {
     applyPreset,
+    setQuality,
+    markShadowsDirty: () => {
+      shadowSmartDirty = true;
+    },
     updateAtmosphere,
     getNightFactor: () => currentNightFactor,
   };

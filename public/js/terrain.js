@@ -520,11 +520,16 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
     waterTime.value = elapsed;
   }
 
+  function setWaterShadows(enabled) {
+    innerWater.receiveShadow = Boolean(enabled);
+  }
+
   return {
     terrainMesh,
     waterMesh,
     groundAt,
     updateWater,
+    setWaterShadows,
     splatRoadImage: splatRoadTex.image,
   };
 }
