@@ -20,6 +20,8 @@ function createTerrainRadarCanvas({
   groundAt,
   splatRgbImage,
   splatRoadImage,
+  splatRgbPixels,
+  splatRoadPixels,
 }) {
   const res = 512;
   const canvas = document.createElement('canvas');
@@ -29,8 +31,8 @@ function createTerrainRadarCanvas({
   const img = ctx.createImageData(res, res);
   const d = img.data;
 
-  const rgbData = readImagePixels(splatRgbImage);
-  const roadData = readImagePixels(splatRoadImage);
+  const rgbData = splatRgbPixels || readImagePixels(splatRgbImage);
+  const roadData = splatRoadPixels || readImagePixels(splatRoadImage);
   const half = sizeXZ * 0.5;
   const step = sizeXZ / (res - 1);
 
@@ -130,6 +132,8 @@ export function createMinimap({
   groundAt,
   splatRgbImage,
   splatRoadImage,
+  splatRgbPixels,
+  splatRoadPixels,
   pois = [],
   elevators = [],
   onSelectPoi,
@@ -146,6 +150,8 @@ export function createMinimap({
     groundAt,
     splatRgbImage,
     splatRoadImage,
+    splatRgbPixels,
+    splatRoadPixels,
   });
 
   const ctx = canvas.getContext('2d');
@@ -153,6 +159,10 @@ export function createMinimap({
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(cssSize * dpr);
   canvas.height = Math.round(cssSize * dpr);
+
+  const fovConeGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+  fovConeGrad.addColorStop(0, 'rgba(110, 214, 255, 0.34)');
+  fovConeGrad.addColorStop(1, 'rgba(110, 214, 255, 0.0)');
 
   const halfSize = sizeXZ * 0.5;
   const center = cssSize * 0.5;
@@ -297,11 +307,13 @@ export function createMinimap({
 
     for (let i = 0; i < pois.length; i++) {
       const poi = pois[i];
-      const dist = Math.hypot(poi.x - px, poi.z - pz);
+      const pdx = poi.x - px;
+      const pdz = poi.z - pz;
+      const dist = Math.sqrt(pdx * pdx + pdz * pdz);
       const off = worldToMapOffset(poi.x, poi.z, px, pz, yaw, scale);
       let mx = off.mx;
       let my = off.my;
-      const rLen = Math.hypot(mx, my);
+      const rLen = Math.sqrt(mx * mx + my * my);
       let clamped = false;
       if (rLen > edgeR) {
         const k = edgeR / rLen;
@@ -362,10 +374,11 @@ export function createMinimap({
     // Draw Skyscraper Elevator bank icons inside radar circle
     for (let i = 0; i < elevators.length; i++) {
       const bank = elevators[i];
-      const dist = Math.hypot(bank.x - px, bank.z - pz);
+      const edx = bank.x - px;
+      const edz = bank.z - pz;
+      const dist = Math.sqrt(edx * edx + edz * edz);
       const off = worldToMapOffset(bank.x, bank.z, px, pz, yaw, scale);
-      const rLen = Math.hypot(off.mx, off.my);
-      const visible = rLen <= edgeR;
+      const visible = off.mx * off.mx + off.my * off.my <= edgeR * edgeR;
       const sx = center + off.mx;
       const sy = center + off.my;
       elevScreenCoords[i].sx = sx;
@@ -412,11 +425,8 @@ export function createMinimap({
     ctx.translate(center, center);
     ctx.rotate(arrowAngle);
 
-    // View FOV cone
-    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
-    grad.addColorStop(0, 'rgba(110, 214, 255, 0.34)');
-    grad.addColorStop(1, 'rgba(110, 214, 255, 0.0)');
-    ctx.fillStyle = grad;
+    // View FOV cone (cached radial gradient)
+    ctx.fillStyle = fovConeGrad;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, 26, -Math.PI * 0.5 - 0.45, -Math.PI * 0.5 + 0.45);

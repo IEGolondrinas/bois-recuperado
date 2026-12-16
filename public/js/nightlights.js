@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freezeStaticSubtree } from './renderOpt.js';
 
 function createGlowTexture() {
   const size = 128;
@@ -448,6 +449,8 @@ export function createNightLights(scene, streetlamps = []) {
     lightPool.push(pl);
   }
 
+  freezeStaticSubtree(nightGroup, lightPool);
+
   function syncPoolVisibility() {
     const activeCap = nightActive ? Math.min(POOL_SIZE, maxActiveLights) : 0;
     for (let i = 0; i < POOL_SIZE; i++) {
@@ -527,7 +530,10 @@ export function createNightLights(scene, streetlamps = []) {
         continue;
       }
       lgt.position.set(a.x, a.y, a.z);
-      lgt.color.setHex(a.color);
+      if (lgt.userData.lastHex !== a.color) {
+        lgt.color.setHex(a.color);
+        lgt.userData.lastHex = a.color;
+      }
       lgt.distance = a.distance;
       lgt.intensity = finalIntensity;
     }
@@ -544,7 +550,7 @@ export function createNightLights(scene, streetlamps = []) {
         syncPoolVisibility();
       }
     },
-    setQuality: ({ pbrMaps = true, potatoMode = false, shadows = true } = {}) => {
+    setQuality: ({ pbrMaps = true, potatoMode = false, shadows = true, poleShadows = false } = {}) => {
       currentPotatoMode = Boolean(potatoMode);
       const usePbr = pbrMaps !== false && !currentPotatoMode;
       if (usePbr !== currentPbrMaps) {
@@ -557,9 +563,9 @@ export function createNightLights(scene, streetlamps = []) {
           poleMat.needsUpdate = true;
         }
       }
-      const allowShadows = Boolean(shadows && !currentPotatoMode);
-      polesMesh.castShadow = allowShadows;
-      polesMesh.receiveShadow = allowShadows;
+      const allowReceive = Boolean(shadows && !currentPotatoMode);
+      polesMesh.castShadow = Boolean(poleShadows && allowReceive);
+      polesMesh.receiveShadow = allowReceive;
       bulbsMesh.visible = !currentPotatoMode;
     },
     setAllowShadows: () => {},

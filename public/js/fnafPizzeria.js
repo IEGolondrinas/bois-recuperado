@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  freezeStaticSubtree,
+  getSharedGlassMaterials,
+  getSharedStandardMaterial,
+} from './renderOpt.js';
 
 // Freddy Fazbear's Pizzeria Remodel inside Pizzeria (batch chunk [2, 1]):
 // Bounds: X in [26.40, 71.16], Z in [-111.60, -77.85], Floor Y = 4.60, Ceiling Y = 8.10 (Dining = 9.60)
@@ -412,7 +417,7 @@ function buildAnimatronicModel(spec, sharedBodyMat, sharedEyeMat) {
   return { group: g, head: headGroup, body: g, baseY: spec.y, phase: spec.phase };
 }
 
-export function createFnafPizzeria(renderer, collider, surfaceIndex, cullableBuildings) {
+export function createFnafPizzeria(renderer, collider, surfaceIndex, cullableBuildings, interiorLightRig = null) {
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const group = new THREE.Group();
   group.name = "Freddy Fazbear's Pizzeria";
@@ -424,29 +429,24 @@ export function createFnafPizzeria(renderer, collider, surfaceIndex, cullableBui
   const hazardTex = createHazardStripeTexture(maxAniso);
   const stripTex = createWallStripTexture(maxAniso);
 
+  const { glass: sharedGlass, ecoGlass: sharedEcoGlass } = getSharedGlassMaterials();
+
   const materials = {
-    checkerFloor: new THREE.MeshStandardMaterial({ map: checkerTex, roughness: 0.48, metalness: 0.06 }),
-    stageWood: new THREE.MeshStandardMaterial({ map: stageWoodTex, roughness: 0.62, metalness: 0.05 }),
-    wallStrip: new THREE.MeshStandardMaterial({ map: stripTex, roughness: 0.72, metalness: 0.05 }),
-    curtainPurple: new THREE.MeshStandardMaterial({ map: curtainPurpleTex, roughness: 0.86, metalness: 0.04 }),
-    curtainRed: new THREE.MeshStandardMaterial({ map: curtainRedTex, roughness: 0.85, metalness: 0.04 }),
-    wood: new THREE.MeshStandardMaterial({ color: 0x6b462b, roughness: 0.65, metalness: 0.05 }),
-    metalDark: new THREE.MeshStandardMaterial({ color: 0x222730, roughness: 0.38, metalness: 0.78 }),
-    steel: new THREE.MeshStandardMaterial({ color: 0xb2bdc9, roughness: 0.28, metalness: 0.85 }),
-    clothWhite: new THREE.MeshStandardMaterial({ color: 0xf2f0eb, roughness: 0.86, metalness: 0.0 }),
-    partyRed: new THREE.MeshStandardMaterial({ color: 0xc92c34, roughness: 0.72, metalness: 0.05 }),
-    partyBlue: new THREE.MeshStandardMaterial({ color: 0x2968b8, roughness: 0.72, metalness: 0.05 }),
-    partyGold: new THREE.MeshStandardMaterial({ color: 0xf2b938, roughness: 0.45, metalness: 0.35 }),
-    pizzaBox: new THREE.MeshStandardMaterial({ color: 0xd9b382, roughness: 0.85, metalness: 0.02 }),
-    glass: new THREE.MeshStandardMaterial({
-      color: 0x8cc8ec,
-      roughness: 0.06,
-      metalness: 0.14,
-      transparent: true,
-      opacity: 0.34,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
+    checkerFloor: getSharedStandardMaterial('fnaf_checkerFloor', { map: checkerTex, roughness: 0.48, metalness: 0.06 }),
+    stageWood: getSharedStandardMaterial('fnaf_stageWood', { map: stageWoodTex, roughness: 0.62, metalness: 0.05 }),
+    wallStrip: getSharedStandardMaterial('fnaf_wallStrip', { map: stripTex, roughness: 0.72, metalness: 0.05 }),
+    curtainPurple: getSharedStandardMaterial('fnaf_curtainPurple', { map: curtainPurpleTex, roughness: 0.86, metalness: 0.04 }),
+    curtainRed: getSharedStandardMaterial('fnaf_curtainRed', { map: curtainRedTex, roughness: 0.85, metalness: 0.04 }),
+    wood: getSharedStandardMaterial('fnaf_wood', { color: 0x6b462b, roughness: 0.65, metalness: 0.05 }),
+    metalDark: getSharedStandardMaterial('fnaf_metalDark', { color: 0x222730, roughness: 0.38, metalness: 0.78 }),
+    steel: getSharedStandardMaterial('fnaf_steel', { color: 0xb2bdc9, roughness: 0.28, metalness: 0.85 }),
+    clothWhite: getSharedStandardMaterial('fnaf_clothWhite', { color: 0xf2f0eb, roughness: 0.86, metalness: 0.0 }),
+    partyRed: getSharedStandardMaterial('fnaf_partyRed', { color: 0xc92c34, roughness: 0.72, metalness: 0.05 }),
+    partyBlue: getSharedStandardMaterial('fnaf_partyBlue', { color: 0x2968b8, roughness: 0.72, metalness: 0.05 }),
+    partyGold: getSharedStandardMaterial('fnaf_partyGold', { color: 0xf2b938, roughness: 0.45, metalness: 0.35 }),
+    pizzaBox: getSharedStandardMaterial('fnaf_pizzaBox', { color: 0xd9b382, roughness: 0.85, metalness: 0.02 }),
+    glass: sharedGlass,
+    ecoGlass: sharedEcoGlass,
     spotBeam: new THREE.MeshBasicMaterial({
       color: 0xffd999,
       transparent: true,
@@ -454,25 +454,25 @@ export function createFnafPizzeria(renderer, collider, surfaceIndex, cullableBui
       depthWrite: false,
       side: THREE.DoubleSide,
     }),
-    glowWarm: new THREE.MeshStandardMaterial({
-      color: 0xfff0cc,
-      emissive: 0xffc86b,
+    glowWarm: getSharedStandardMaterial('shared_glowWarm', {
+      color: 0xfff3d8,
+      emissive: 0xffcc80,
       emissiveIntensity: 1.45,
-      roughness: 0.3,
+      roughness: 0.24,
     }),
-    glowNeon: new THREE.MeshStandardMaterial({
+    glowNeon: getSharedStandardMaterial('fnaf_glowNeon', {
       color: 0x80d8ff,
       emissive: 0x389cff,
       emissiveIntensity: 1.15,
       roughness: 0.25,
     }),
-    glowMagenta: new THREE.MeshStandardMaterial({
+    glowMagenta: getSharedStandardMaterial('fnaf_glowMagenta', {
       color: 0xff8af0,
       emissive: 0xd938ff,
       emissiveIntensity: 1.15,
       roughness: 0.25,
     }),
-    glowOven: new THREE.MeshStandardMaterial({
+    glowOven: getSharedStandardMaterial('fnaf_glowOven', {
       color: 0xff9a3c,
       emissive: 0xff5a18,
       emissiveIntensity: 1.25,
@@ -880,6 +880,7 @@ export function createFnafPizzeria(renderer, collider, surfaceIndex, cullableBui
     surfaceIndex.addBatchGeometry(new Float32Array(B.stageWood.pos), new Uint32Array(B.stageWood.idx));
   }
 
+  let glassMesh = null;
   for (const [key, builder] of Object.entries(B)) {
     const geo = finalizeBuilder(builder);
     if (!geo) continue;
@@ -888,6 +889,7 @@ export function createFnafPizzeria(renderer, collider, surfaceIndex, cullableBui
     mesh.castShadow = key !== 'checkerFloor' && key !== 'glass' && key !== 'wallStrip' && key !== 'spotBeam';
     mesh.receiveShadow = true;
     if (key === 'glass' || key === 'spotBeam') mesh.renderOrder = 3;
+    if (key === 'glass') glassMesh = mesh;
     group.add(mesh);
   }
 
@@ -952,69 +954,98 @@ export function createFnafPizzeria(renderer, collider, surfaceIndex, cullableBui
     return { ...spec, mesh, btnMesh, curScale: 0.10 };
   });
 
-  const pizLightA = new THREE.PointLight(0xffcf88, 0, 22, 1.3);
-  const pizLightB = new THREE.PointLight(0x9bc4ff, 0, 18, 1.35);
-  group.add(pizLightA, pizLightB);
+  const dynamicNodes = [
+    fanRotor,
+    ...animatronics.map((a) => a.head),
+    ...secDoors.map((d) => d.mesh),
+    ...secDoors.map((d) => d.btnMesh),
+  ];
+  freezeStaticSubtree(group, dynamicNodes);
 
   let nearestDoor = null;
   let elapsedLocal = 0;
-  let allowLights = true;
+  let animatingDoors = 0;
+  let activeDoorCount = 0;
+  let currentFastGlass = false;
+
+  const recountActiveDoors = () => {
+    let c = 0;
+    for (let i = 0; i < secDoors.length; i++) {
+      if (secDoors[i].closed || secDoors[i].curScale > 0.15) c++;
+    }
+    activeDoorCount = c;
+  };
 
   function update(dt, playerPos, footY, flyMode, nightFactor = 0) {
     if (!group.visible) {
       nearestDoor = null;
-      pizLightA.intensity = 0;
-      pizLightB.intensity = 0;
       return;
     }
-    elapsedLocal += dt;
-    fanRotor.rotation.x += dt * 18;
 
-    for (let i = 0; i < animatronics.length; i++) {
-      const a = animatronics[i];
-      a.head.rotation.y = Math.sin(elapsedLocal * 1.45 + a.phase) * 0.26;
-      a.head.rotation.z = Math.sin(elapsedLocal * 0.95 + a.phase) * 0.07;
-    }
+    const dxPiz = playerPos.x - 48.8;
+    const dzPiz = playerPos.z - -94.7;
+    const distPizSq = dxPiz * dxPiz + dzPiz * dzPiz;
 
-    let bestDoor = null;
-    let bestD2 = 3.2 * 3.2;
-    for (let i = 0; i < secDoors.length; i++) {
-      const d = secDoors[i];
-      const targetScale = d.closed ? 1.0 : 0.10;
-      d.curScale = THREE.MathUtils.damp(d.curScale, targetScale, 14, dt);
-      const curH = FULL_DOOR_H * d.curScale;
-      d.mesh.scale.y = d.curScale;
-      d.mesh.position.y = LINTEL_Y - curH * 0.5;
-      d.btnMesh.material = d.closed ? btnRedMat : btnGreenMat;
-
-      const dx = playerPos.x - d.x;
-      const dz = playerPos.z - d.z;
-      const d2 = dx * dx + dz * dz;
-      if (!flyMode && d2 <= bestD2 && Math.abs(footY - F) < 2.0) {
-        bestD2 = d2;
-        bestDoor = d;
+    if (distPizSq <= 45 * 45) {
+      elapsedLocal += dt;
+      fanRotor.rotation.x += dt * 18;
+      for (let i = 0; i < animatronics.length; i++) {
+        const a = animatronics[i];
+        a.head.rotation.y = Math.sin(elapsedLocal * 1.45 + a.phase) * 0.26;
+        a.head.rotation.z = Math.sin(elapsedLocal * 0.95 + a.phase) * 0.07;
       }
     }
-    nearestDoor = bestDoor;
 
-    if (!allowLights) {
-      pizLightA.intensity = 0;
-      pizLightB.intensity = 0;
-      return;
+    if (animatingDoors > 0) {
+      let still = 0;
+      for (let i = 0; i < secDoors.length; i++) {
+        const d = secDoors[i];
+        const targetScale = d.closed ? 1.0 : 0.10;
+        if (Math.abs(d.curScale - targetScale) > 0.002) {
+          d.curScale = THREE.MathUtils.damp(d.curScale, targetScale, 14, dt);
+          const curH = FULL_DOOR_H * d.curScale;
+          d.mesh.scale.y = d.curScale;
+          d.mesh.position.y = LINTEL_Y - curH * 0.5;
+          still++;
+        } else if (d.curScale !== targetScale) {
+          d.curScale = targetScale;
+          const curH = FULL_DOOR_H * targetScale;
+          d.mesh.scale.y = targetScale;
+          d.mesh.position.y = LINTEL_Y - curH * 0.5;
+        }
+        d.btnMesh.material = d.closed ? btnRedMat : btnGreenMat;
+      }
+      animatingDoors = still;
+      recountActiveDoors();
     }
 
-    const distPiz = Math.hypot(playerPos.x - 48.8, playerPos.z - -94.7);
-    if (distPiz > 38) {
-      pizLightA.intensity = 0;
-      pizLightB.intensity = 0;
-      return;
+    if (!flyMode && distPizSq <= 25 * 25 && Math.abs(footY - F) < 2.0) {
+      let bestDoor = null;
+      let bestD2 = 3.2 * 3.2;
+      for (let i = 0; i < secDoors.length; i++) {
+        const d = secDoors[i];
+        const dx = playerPos.x - d.x;
+        const dz = playerPos.z - d.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 <= bestD2) {
+          bestD2 = d2;
+          bestDoor = d;
+        }
+      }
+      nearestDoor = bestDoor;
+    } else {
+      nearestDoor = null;
     }
 
+    if (!interiorLightRig || distPizSq > 38 * 38) return;
+    const distPiz = Math.sqrt(distPizSq);
     let idx0 = 0;
     let d0 = Infinity;
     for (let i = 0; i < lightNodes.length; i++) {
       const ln = lightNodes[i];
-      const d2 = (playerPos.x - ln.x) ** 2 + (playerPos.z - ln.z) ** 2;
+      const dx = playerPos.x - ln.x;
+      const dz = playerPos.z - ln.z;
+      const d2 = dx * dx + dz * dz;
       if (d2 < d0) {
         d0 = d2;
         idx0 = i;
@@ -1022,19 +1053,27 @@ export function createFnafPizzeria(renderer, collider, surfaceIndex, cullableBui
     }
     const fade = THREE.MathUtils.clamp(1 - (distPiz - 28) / 10, 0, 1);
     const boost = THREE.MathUtils.lerp(1.75, 2.75, nightFactor);
-    pizLightA.position.set(lightNodes[idx0].x, lightNodes[idx0].y - 0.35, lightNodes[idx0].z);
-    pizLightA.intensity = boost * fade;
-
-    if (playerPos.x > 48) {
-      pizLightB.position.set(62.8, STAGE_Y + 2.8, -95.3);
-    } else {
-      pizLightB.position.set(39.2, F + 2.4, -99.1);
-    }
-    pizLightB.intensity = 1.65 * fade;
+    interiorLightRig.submit(distPizSq, {
+      ax: lightNodes[idx0].x,
+      ay: lightNodes[idx0].y - 0.35,
+      az: lightNodes[idx0].z,
+      colorA: 0xffcf88,
+      intensityA: boost * fade,
+      distA: 22,
+      decayA: 1.3,
+      hasB: true,
+      bx: playerPos.x > 48 ? 62.8 : 39.2,
+      by: playerPos.x > 48 ? STAGE_Y + 2.8 : F + 2.4,
+      bz: playerPos.x > 48 ? -95.3 : -99.1,
+      colorB: 0x9bc4ff,
+      intensityB: 1.65 * fade,
+      distB: 18,
+      decayB: 1.35,
+    });
   }
 
   function resolveCollisions(pos, footY, radius) {
-    if (!group.visible) return;
+    if (activeDoorCount === 0 || !group.visible) return;
     if (footY < F - 0.8 || footY > F + 4.5) return;
     for (let i = 0; i < secDoors.length; i++) {
       const d = secDoors[i];
@@ -1062,6 +1101,9 @@ export function createFnafPizzeria(renderer, collider, surfaceIndex, cullableBui
   function toggleNearestDoor() {
     if (!nearestDoor) return false;
     nearestDoor.closed = !nearestDoor.closed;
+    nearestDoor.btnMesh.material = nearestDoor.closed ? btnRedMat : btnGreenMat;
+    animatingDoors = secDoors.length;
+    recountActiveDoors();
     return true;
   }
 
@@ -1072,18 +1114,20 @@ export function createFnafPizzeria(renderer, collider, surfaceIndex, cullableBui
 
   return {
     group,
+    cx: 48.8,
+    cz: -94.7,
+    radius: 34,
     update,
     resolveCollisions,
     toggleNearestDoor,
     getPrompt,
-    setAllowLights: (enabled) => {
-      allowLights = Boolean(enabled);
-      pizLightA.visible = allowLights;
-      pizLightB.visible = allowLights;
-      if (!allowLights) {
-        pizLightA.intensity = 0;
-        pizLightB.intensity = 0;
+    setQuality: ({ fastGlass = false, isPotato = false } = {}) => {
+      const useFast = Boolean(fastGlass || isPotato);
+      if (useFast !== currentFastGlass) {
+        currentFastGlass = useFast;
+        if (glassMesh) glassMesh.material = useFast ? sharedEcoGlass : sharedGlass;
       }
     },
+    setAllowLights: () => {},
   };
 }

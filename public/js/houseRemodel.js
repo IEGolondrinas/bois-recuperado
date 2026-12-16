@@ -1,4 +1,10 @@
 import * as THREE from 'three';
+import {
+  freezeStaticSubtree,
+  getCachedCanvasTexture,
+  getSharedGlassMaterials,
+  getSharedStandardMaterial,
+} from './renderOpt.js';
 
 // Remodeled Pilot House inside House_2 (chunk [1,2]) in SW Big City:
 // Interior footprint: X in [-100.90, -82.90], Z in [85.80, 93.80], Floor Y = 4.52, Ceiling Y = 7.52.
@@ -160,48 +166,77 @@ function createSignTexture(maxAniso) {
   return tex;
 }
 
-export function createHouseRemodel(renderer, collider, surfaceIndex, cullableBuildings) {
+export function createHouseRemodel(renderer, collider, surfaceIndex, cullableBuildings, interiorLightRig = null) {
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const group = new THREE.Group();
   group.name = 'Casa Piloto Remodelada';
 
-  const woodTex = createHardwoodTexture(maxAniso);
-  const tileTex = createTileTexture(maxAniso);
+  const woodTex = getCachedCanvasTexture('house0_hardwood', 256, maxAniso, (ctx) => {
+    ctx.fillStyle = '#a87c52';
+    ctx.fillRect(0, 0, 256, 256);
+    const plankH = 32;
+    const tones = ['#b5875b', '#9e7249', '#ac7e53', '#966b43'];
+    for (let row = 0; row < 8; row++) {
+      const y = row * plankH;
+      const offset = (row % 2) * 64;
+      for (let col = -1; col < 3; col++) {
+        ctx.fillStyle = tones[(row * 3 + col + 4) % tones.length];
+        ctx.fillRect(xPos(col, offset), y, 128, plankH);
+        ctx.fillStyle = 'rgba(58, 35, 16, 0.14)';
+        for (let g = 4; g < plankH; g += 7) ctx.fillRect(xPos(col, offset) + 2, y + g, 124, 1);
+        ctx.strokeStyle = 'rgba(42, 24, 10, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(xPos(col, offset), y, 128, plankH);
+      }
+    }
+    function xPos(col, offset) { return col * 128 + offset; }
+  });
+  const tileTex = getCachedCanvasTexture('house0_ceramic', 256, maxAniso, (ctx) => {
+    ctx.fillStyle = '#d8dee4';
+    ctx.fillRect(0, 0, 256, 256);
+    const step = 64;
+    for (let y = 0; y < 256; y += step) {
+      for (let x = 0; x < 256; x += step) {
+        ctx.fillStyle = ((x + y) / step) % 2 === 0 ? '#dde3e9' : '#cfd6dd';
+        ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+      }
+    }
+    ctx.strokeStyle = '#9aa5b0';
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= 256; i += step) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+    }
+  });
   const signTex = createSignTexture(maxAniso);
+  const { glass: sharedGlass, ecoGlass: sharedEcoGlass } = getSharedGlassMaterials();
 
   const materials = {
-    wall: new THREE.MeshStandardMaterial({ color: 0xf1ece3, roughness: 0.86, metalness: 0.02 }),
-    trim: new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.62, metalness: 0.06 }),
-    woodFloor: new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.58, metalness: 0.04 }),
-    tileFloor: new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.42, metalness: 0.08 }),
-    furnitureWood: new THREE.MeshStandardMaterial({ color: 0x7b5233, roughness: 0.56, metalness: 0.05 }),
-    fabricDark: new THREE.MeshStandardMaterial({ color: 0x354656, roughness: 0.9, metalness: 0.02 }),
-    fabricWarm: new THREE.MeshStandardMaterial({ color: 0xc26d4a, roughness: 0.88, metalness: 0.02 }),
-    linen: new THREE.MeshStandardMaterial({ color: 0xf6f4ef, roughness: 0.88, metalness: 0.0 }),
-    stoneWhite: new THREE.MeshStandardMaterial({ color: 0xe9edf0, roughness: 0.25, metalness: 0.08 }),
-    steel: new THREE.MeshStandardMaterial({ color: 0xb9c4cf, roughness: 0.26, metalness: 0.84 }),
-    glass: new THREE.MeshStandardMaterial({
-      color: 0x9cd4f2,
-      roughness: 0.06,
-      metalness: 0.12,
-      transparent: true,
-      opacity: 0.36,
-      depthWrite: false,
-      side: THREE.DoubleSide,
+    wall: getSharedStandardMaterial('house0_wall', { color: 0xf1ece3, roughness: 0.86, metalness: 0.02 }),
+    trim: getSharedStandardMaterial('house0_trim', { color: 0x3b2a1e, roughness: 0.62, metalness: 0.06 }),
+    woodFloor: getSharedStandardMaterial('house0_woodFloor', { map: woodTex, roughness: 0.58, metalness: 0.04 }),
+    tileFloor: getSharedStandardMaterial('house0_tileFloor', { map: tileTex, roughness: 0.42, metalness: 0.08 }),
+    furnitureWood: getSharedStandardMaterial('house0_furnWood', { color: 0x7b5233, roughness: 0.56, metalness: 0.05 }),
+    fabricDark: getSharedStandardMaterial('house0_fabricDark', { color: 0x354656, roughness: 0.9, metalness: 0.02 }),
+    fabricWarm: getSharedStandardMaterial('house0_fabricWarm', { color: 0xc26d4a, roughness: 0.88, metalness: 0.02 }),
+    linen: getSharedStandardMaterial('house0_linen', { color: 0xf6f4ef, roughness: 0.88, metalness: 0.0 }),
+    stoneWhite: getSharedStandardMaterial('house_stoneWhite_25', { color: 0xe9edf0, roughness: 0.25, metalness: 0.08 }),
+    steel: getSharedStandardMaterial('house_steel_26', { color: 0xb9c4cf, roughness: 0.26, metalness: 0.84 }),
+    glass: sharedGlass,
+    ecoGlass: sharedEcoGlass,
+    glowWarm: getSharedStandardMaterial('shared_glowWarm', {
+      color: 0xfff3d8,
+      emissive: 0xffcc80,
+      emissiveIntensity: 1.45,
+      roughness: 0.24,
     }),
-    glowWarm: new THREE.MeshStandardMaterial({
-      color: 0xfff3d6,
-      emissive: 0xffd796,
-      emissiveIntensity: 1.35,
-      roughness: 0.3,
-    }),
-    glowScreen: new THREE.MeshStandardMaterial({
+    glowScreen: getSharedStandardMaterial('house0_glowScreen', {
       color: 0x162436,
       emissive: 0x4ca6e8,
       emissiveIntensity: 0.85,
       roughness: 0.2,
     }),
-    plant: new THREE.MeshStandardMaterial({ color: 0x3b7a48, roughness: 0.78, metalness: 0.02 }),
+    plant: getSharedStandardMaterial('house0_plant', { color: 0x3b7a48, roughness: 0.78, metalness: 0.02 }),
   };
 
   const B = {
@@ -464,6 +499,7 @@ export function createHouseRemodel(renderer, collider, surfaceIndex, cullableBui
     }
   }
 
+  let glassMesh = null;
   for (const [key, builder] of Object.entries(B)) {
     const geo = finalizeBuilder(builder);
     if (!geo) continue;
@@ -471,7 +507,10 @@ export function createHouseRemodel(renderer, collider, surfaceIndex, cullableBui
     mesh.name = `CasaPiloto_${key}`;
     mesh.castShadow = key !== 'woodFloor' && key !== 'tileFloor' && key !== 'glass';
     mesh.receiveShadow = true;
-    if (key === 'glass') mesh.renderOrder = 3;
+    if (key === 'glass') {
+      mesh.renderOrder = 3;
+      glassMesh = mesh;
+    }
     group.add(mesh);
   }
   if (cullableBuildings) {
@@ -550,65 +589,80 @@ export function createHouseRemodel(renderer, collider, surfaceIndex, cullableBui
     return { ...spec, pivot, angle: curAngle };
   });
 
-  // =========================================================================
-  // 6. REUSABLE PROXIMITY POINT LIGHTS (zero shader recompiles, smooth lighting)
-  // =========================================================================
-  const lightA = new THREE.PointLight(0xffe1b0, 0, 12.5, 1.45);
-  const lightB = new THREE.PointLight(0xffe1b0, 0, 12.5, 1.45);
-  group.add(lightA, lightB);
+  freezeStaticSubtree(group, doors.map((d) => d.pivot));
 
   let nearestDoor = null;
-  let allowLights = true;
+  let animatingDoors = 0;
+  let closedDoorCount = 0;
+  let currentFastGlass = false;
+
+  const recountClosed = () => {
+    let c = 0;
+    for (let i = 0; i < doors.length; i++) {
+      if (doors[i].angle <= 0.65 || !doors[i].isOpen) c++;
+    }
+    closedDoorCount = c;
+  };
 
   function update(dt, playerPos, footY, flyMode, nightFactor = 0) {
     if (!group.visible) {
       nearestDoor = null;
-      lightA.intensity = 0;
-      lightB.intensity = 0;
       return;
     }
 
-    // Animate doors smoothly
-    let bestDoor = null;
-    let bestD2 = 2.6 * 2.6;
-    for (let i = 0; i < doors.length; i++) {
-      const d = doors[i];
-      const target = d.isOpen ? d.openAngle : d.closedAngle;
-      d.angle = THREE.MathUtils.damp(d.angle, target, 10, dt);
-      d.pivot.rotation.y = d.angle;
-
-      const midX = d.hingeX + Math.cos(d.angle) * (d.width * 0.5);
-      const midZ = d.hingeZ - Math.sin(d.angle) * (d.width * 0.5);
-      const dx = playerPos.x - midX;
-      const dz = playerPos.z - midZ;
-      const d2 = dx * dx + dz * dz;
-      if (!flyMode && d2 <= bestD2 && Math.abs(footY - F) < 1.8) {
-        bestD2 = d2;
-        bestDoor = d;
+    if (animatingDoors > 0) {
+      let stillAnimating = 0;
+      for (let i = 0; i < doors.length; i++) {
+        const d = doors[i];
+        const target = d.isOpen ? d.openAngle : d.closedAngle;
+        if (Math.abs(d.angle - target) > 0.002) {
+          d.angle = THREE.MathUtils.damp(d.angle, target, 10, dt);
+          d.pivot.rotation.y = d.angle;
+          stillAnimating++;
+        } else if (d.angle !== target) {
+          d.angle = target;
+          d.pivot.rotation.y = target;
+        }
       }
-    }
-    nearestDoor = bestDoor;
-
-    if (!allowLights) {
-      lightA.intensity = 0;
-      lightB.intensity = 0;
-      return;
+      animatingDoors = stillAnimating;
+      recountClosed();
     }
 
-    // Position the 2 reusable lights on the 2 closest room fixtures when player is near the house
-    const distHouse = Math.hypot(playerPos.x - -91.9, playerPos.z - 89.8);
-    if (distHouse > 28) {
-      lightA.intensity = 0;
-      lightB.intensity = 0;
-      return;
+    const dxHouse = playerPos.x - -91.9;
+    const dzHouse = playerPos.z - 89.8;
+    const distHouseSq = dxHouse * dxHouse + dzHouse * dzHouse;
+
+    if (!flyMode && distHouseSq <= 18 * 18 && Math.abs(footY - F) < 1.8) {
+      let bestDoor = null;
+      let bestD2 = 2.6 * 2.6;
+      for (let i = 0; i < doors.length; i++) {
+        const d = doors[i];
+        const midX = d.hingeX + Math.cos(d.angle) * (d.width * 0.5);
+        const midZ = d.hingeZ - Math.sin(d.angle) * (d.width * 0.5);
+        const dx = playerPos.x - midX;
+        const dz = playerPos.z - midZ;
+        const d2 = dx * dx + dz * dz;
+        if (d2 <= bestD2) {
+          bestD2 = d2;
+          bestDoor = d;
+        }
+      }
+      nearestDoor = bestDoor;
+    } else {
+      nearestDoor = null;
     }
+
+    if (!interiorLightRig || distHouseSq > 28 * 28) return;
+    const distHouse = Math.sqrt(distHouseSq);
     let idx0 = 0;
     let idx1 = 1;
     let d0 = Infinity;
     let d1 = Infinity;
     for (let i = 0; i < lightNodes.length; i++) {
       const ln = lightNodes[i];
-      const d2 = (playerPos.x - ln.x) ** 2 + (playerPos.z - ln.z) ** 2;
+      const dx = playerPos.x - ln.x;
+      const dz = playerPos.z - ln.z;
+      const d2 = dx * dx + dz * dz;
       if (d2 < d0) {
         d1 = d0;
         idx1 = idx0;
@@ -621,18 +675,31 @@ export function createHouseRemodel(renderer, collider, surfaceIndex, cullableBui
     }
     const baseIntensity = THREE.MathUtils.lerp(1.4, 2.35, nightFactor);
     const fade = THREE.MathUtils.clamp(1 - (distHouse - 18) / 10, 0, 1);
-    lightA.position.set(lightNodes[idx0].x, lightNodes[idx0].y - 0.25, lightNodes[idx0].z);
-    lightB.position.set(lightNodes[idx1].x, lightNodes[idx1].y - 0.25, lightNodes[idx1].z);
-    lightA.intensity = baseIntensity * fade;
-    lightB.intensity = baseIntensity * 0.78 * fade;
+    interiorLightRig.submit(distHouseSq, {
+      ax: lightNodes[idx0].x,
+      ay: lightNodes[idx0].y - 0.25,
+      az: lightNodes[idx0].z,
+      colorA: 0xffe1b0,
+      intensityA: baseIntensity * fade,
+      distA: 12.5,
+      decayA: 1.45,
+      hasB: true,
+      bx: lightNodes[idx1].x,
+      by: lightNodes[idx1].y - 0.25,
+      bz: lightNodes[idx1].z,
+      colorB: 0xffe1b0,
+      intensityB: baseIntensity * 0.78 * fade,
+      distB: 12.5,
+      decayB: 1.45,
+    });
   }
 
   function resolveCollisions(pos, footY, radius) {
-    if (!group.visible) return;
+    if (closedDoorCount === 0 || !group.visible) return;
     if (footY < F - 0.8 || footY > C + 0.5) return;
     for (let i = 0; i < doors.length; i++) {
       const d = doors[i];
-      // Segment from hinge to door tip in XZ
+      if (d.angle > 0.65) continue;
       const cos = Math.cos(d.angle);
       const sin = Math.sin(d.angle);
       const ax = d.hingeX;
@@ -663,6 +730,8 @@ export function createHouseRemodel(renderer, collider, surfaceIndex, cullableBui
   function toggleNearestDoor() {
     if (!nearestDoor) return false;
     nearestDoor.isOpen = !nearestDoor.isOpen;
+    animatingDoors = doors.length;
+    recountClosed();
     return true;
   }
 
@@ -673,18 +742,20 @@ export function createHouseRemodel(renderer, collider, surfaceIndex, cullableBui
 
   return {
     group,
+    cx: -91.9,
+    cz: 89.8,
+    radius: 15,
     update,
     resolveCollisions,
     toggleNearestDoor,
     getPrompt,
-    setAllowLights: (enabled) => {
-      allowLights = Boolean(enabled);
-      lightA.visible = allowLights;
-      lightB.visible = allowLights;
-      if (!allowLights) {
-        lightA.intensity = 0;
-        lightB.intensity = 0;
+    setQuality: ({ fastGlass = false, isPotato = false } = {}) => {
+      const useFast = Boolean(fastGlass || isPotato);
+      if (useFast !== currentFastGlass) {
+        currentFastGlass = useFast;
+        if (glassMesh) glassMesh.material = useFast ? sharedEcoGlass : sharedGlass;
       }
     },
+    setAllowLights: () => {},
   };
 }

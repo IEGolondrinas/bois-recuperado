@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import fs from 'fs';
+import zlib from 'zlib';
 import { pipeline } from 'stream/promises';
 import { Readable } from 'stream';
 
@@ -12,11 +13,110 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = 3000;
 const HOST = '0.0.0.0';
+const COMPRESSIBLE_RE = /^\/$|\.(bin|json|js|html|css|svg)$/i;
 
 app.disable('x-powered-by');
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
+  next();
+});
+
+app.use((req, res, next) => {
+  if (req.method !== 'GET' || req.headers.range) return next();
+  if (!/\bgzip\b/i.test(req.headers['accept-encoding'] || '')) return next();
+  if (!COMPRESSIBLE_RE.test(req.path)) return next();
+
+  let gz = null;
+  let bypass = false;
+  let decided = false;
+
+  const origWriteHead = res.writeHead.bind(res);
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+
+  function decide() {
+    if (decided) return;
+    decided = true;
+    const status = res.statusCode || 200;
+    const alreadyEncoded = res.getHeader('Content-Encoding');
+    const cLen = Number(res.getHeader('Content-Length') || 0);
+    if (status !== 200 || alreadyEncoded || (cLen > 0 && cLen < 512)) {
+      bypass = true;
+      return;
+    }
+    res.removeHeader('Content-Length');
+    res.setHeader('Content-Encoding', 'gzip');
+    res.vary('Accept-Encoding');
+
+    gz = zlib.createGzip({ level: 5 });
+    gz.on('data', (chunk) => {
+      if (!origWrite(chunk)) {
+        gz.pause();
+      }
+    });
+    gz.on('drain', () => {
+      if (!res.destroyed && !res.writableEnded) {
+        res.emit('drain');
+      }
+    });
+    gz.on('end', () => {
+      if (!res.writableEnded) origEnd();
+    });
+    gz.on('error', () => {
+      if (!res.writableEnded) origEnd();
+    });
+    res.on('drain', () => {
+      if (gz) gz.resume();
+    });
+    res.once('close', () => {
+      if (!res.writableFinished && gz && !gz.destroyed) gz.destroy();
+    });
+  }
+
+  res.writeHead = (statusCode, ...args) => {
+    res.statusCode = statusCode;
+    const lastArg = args[args.length - 1];
+    if (lastArg && typeof lastArg === 'object') {
+      for (const [k, v] of Object.entries(lastArg)) {
+        if (v !== undefined) res.setHeader(k, v);
+      }
+      args.pop();
+    }
+    decide();
+    return origWriteHead(res.statusCode, ...args);
+  };
+
+  res.write = (chunk, encoding, cb) => {
+    if (typeof encoding === 'function') {
+      cb = encoding;
+      encoding = undefined;
+    }
+    decide();
+    if (bypass) return origWrite(chunk, encoding, cb);
+    return gz.write(chunk, encoding, cb);
+  };
+
+  res.end = (chunk, encoding, cb) => {
+    if (typeof chunk === 'function') {
+      cb = chunk;
+      chunk = undefined;
+      encoding = undefined;
+    } else if (typeof encoding === 'function') {
+      cb = encoding;
+      encoding = undefined;
+    }
+    decide();
+    if (bypass) return origEnd(chunk, encoding, cb);
+    if (cb) res.once('finish', cb);
+    if (chunk !== undefined) {
+      gz.end(chunk, encoding);
+    } else {
+      gz.end();
+    }
+    return res;
+  };
+
   next();
 });
 

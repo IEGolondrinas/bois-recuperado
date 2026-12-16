@@ -12,6 +12,7 @@ import { createCasa5Remodel } from './casa5Remodel.js?v=opt8';
 import { createCasa6Remodel } from './casa6Remodel.js?v=opt9';
 import { BATCH_HOUSES, createBatchHousesRemodel } from './housesBatchRemodel.js?v=opt10';
 import { RESIDENTIAL_BUILDINGS, createResidentialBuildingsRemodel } from './buildingsBatchRemodel.js?v=opt11';
+import { createInteriorLightRig, freezeStaticSubtree } from './renderOpt.js';
 
 const PALETTE_TEXTURE_SET = new Set([
   'textures/House_0.png',
@@ -1976,7 +1977,13 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     }
   }
 
-  const elevatorsApi = createElevators(renderer, cullableBuildings);
+  // Freeze static geometry.bin batch meshes before attaching dynamic elevators/remodels/light rig
+  freezeStaticSubtree(structuresGroup);
+  structuresGroup.matrixWorldAutoUpdate = true;
+
+  const interiorLightRig = createInteriorLightRig(structuresGroup);
+
+  const elevatorsApi = createElevators(renderer, cullableBuildings, interiorLightRig);
   structuresGroup.add(elevatorsApi.group);
 
   const skyscraperWindowsApi = createSkyscraperWindows(
@@ -1990,7 +1997,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     renderer,
     collider,
     surfaceIndex,
-    cullableBuildings
+    cullableBuildings,
+    interiorLightRig
   );
   structuresGroup.add(houseRemodelApi.group);
 
@@ -1998,7 +2006,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     renderer,
     collider,
     surfaceIndex,
-    cullableBuildings
+    cullableBuildings,
+    interiorLightRig
   );
   structuresGroup.add(fnafPizzeriaApi.group);
 
@@ -2006,7 +2015,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     renderer,
     collider,
     surfaceIndex,
-    cullableBuildings
+    cullableBuildings,
+    interiorLightRig
   );
   structuresGroup.add(fastfoodStoreApi.group);
 
@@ -2014,7 +2024,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     renderer,
     collider,
     surfaceIndex,
-    cullableBuildings
+    cullableBuildings,
+    interiorLightRig
   );
   structuresGroup.add(casa1RemodelApi.group);
 
@@ -2022,7 +2033,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     renderer,
     collider,
     surfaceIndex,
-    cullableBuildings
+    cullableBuildings,
+    interiorLightRig
   );
   structuresGroup.add(casa2RemodelApi.group);
 
@@ -2030,7 +2042,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     renderer,
     collider,
     surfaceIndex,
-    cullableBuildings
+    cullableBuildings,
+    interiorLightRig
   );
   structuresGroup.add(casa3RemodelApi.group);
 
@@ -2038,7 +2051,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     renderer,
     collider,
     surfaceIndex,
-    cullableBuildings
+    cullableBuildings,
+    interiorLightRig
   );
   structuresGroup.add(casa4RemodelApi.group);
 
@@ -2046,7 +2060,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     renderer,
     collider,
     surfaceIndex,
-    cullableBuildings
+    cullableBuildings,
+    interiorLightRig
   );
   structuresGroup.add(casa5RemodelApi.group);
 
@@ -2054,7 +2069,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     renderer,
     collider,
     surfaceIndex,
-    cullableBuildings
+    cullableBuildings,
+    interiorLightRig
   );
   structuresGroup.add(casa6RemodelApi.group);
 
@@ -2062,7 +2078,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     renderer,
     collider,
     surfaceIndex,
-    cullableBuildings
+    cullableBuildings,
+    interiorLightRig
   );
   structuresGroup.add(batchHousesRemodelApi.group);
 
@@ -2070,9 +2087,24 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     renderer,
     collider,
     surfaceIndex,
-    cullableBuildings
+    cullableBuildings,
+    interiorLightRig
   );
   structuresGroup.add(residentialBuildingsRemodelApi.group);
+
+  const remodelApis = [
+    houseRemodelApi,
+    fnafPizzeriaApi,
+    fastfoodStoreApi,
+    casa1RemodelApi,
+    casa2RemodelApi,
+    casa3RemodelApi,
+    casa4RemodelApi,
+    casa5RemodelApi,
+    casa6RemodelApi,
+    batchHousesRemodelApi,
+    residentialBuildingsRemodelApi,
+  ];
 
   const buildingCatalog = buildBuildingCatalog();
 
@@ -2295,7 +2327,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
   grassGroup.name = 'BoisCounty Grass';
   const grassSectors = [];
 
-  if (splatMaps.splatRgbImage && splatMaps.splatRoadImage) {
+  if ((splatMaps.splatRgbPixels && splatMaps.splatRoadPixels) || (splatMaps.splatRgbImage && splatMaps.splatRoadImage)) {
     const readImgData = (img) => {
       const c = document.createElement('canvas');
       c.width = img.width;
@@ -2304,8 +2336,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
       cx.drawImage(img, 0, 0);
       return { w: img.width, h: img.height, data: cx.getImageData(0, 0, img.width, img.height).data };
     };
-    const rgbSplat = readImgData(splatMaps.splatRgbImage);
-    const roadSplat = readImgData(splatMaps.splatRoadImage);
+    const rgbSplat = splatMaps.splatRgbPixels || readImgData(splatMaps.splatRgbImage);
+    const roadSplat = splatMaps.splatRoadPixels || readImgData(splatMaps.splatRoadImage);
 
     // 4 crossed gracefully splayed meadow grass blades (8 tris total, zero DoubleSide backface blackening)
     const gPos = [];
@@ -2468,6 +2500,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
       grassSectors.push({
         inst,
         fullCount: cnt,
+        lastCount: cnt,
         cx,
         cz,
         radius,
@@ -2614,6 +2647,10 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
   firefliesPoints.frustumCulled = false;
   ambientGroup.add(firefliesPoints);
 
+  // Trees & ambient life stay stationary at world origin (birds animate via instanceMatrix, fireflies via shader)
+  freezeStaticSubtree(treesGroup);
+  freezeStaticSubtree(ambientGroup);
+
   let treeMaxDist = 750;
   let trunkMaxDist = 200;
   let treeLodDist = 150;
@@ -2625,26 +2662,42 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
   let grassDensity = 0.25;
   let activeBirdsCount = 20;
   let firefliesEnabled = false;
+  let lastLodX = Infinity;
+  let lastLodZ = Infinity;
 
-  function updateLod(playerPos) {
+  function updateLod(playerPos, force = false) {
     const px = playerPos.x;
     const pz = playerPos.z;
+    if (!force) {
+      const moveDx = px - lastLodX;
+      const moveDz = pz - lastLodZ;
+      if (moveDx * moveDx + moveDz * moveDz < 4) return;
+    }
+    lastLodX = px;
+    lastLodZ = pz;
     const ultraDist = treeLodDist * 2.1;
 
     for (let i = 0; i < treeSectors.length; i++) {
       const sec = treeSectors[i];
-      const dist = Math.hypot(sec.cx - px, sec.cz - pz) - sec.radius;
-      const showCanopy = dist <= treeMaxDist;
+      const dx = sec.cx - px;
+      const dz = sec.cz - pz;
+      const d2 = dx * dx + dz * dz;
+      const r = sec.radius;
+      const showR = treeMaxDist + r;
+      const showCanopy = d2 <= showR * showR;
       sec.canopyInst.visible = showCanopy;
-      sec.trunkInst.visible = showCanopy && dist <= trunkMaxDist;
 
       if (showCanopy) {
+        const trunkR = trunkMaxDist + r;
+        sec.trunkInst.visible = trunkMaxDist > 0 && d2 <= trunkR * trunkR;
+        const ultraR = ultraDist + r;
+        const lodR = treeLodDist + r;
         const nextLevel =
-          treeUltraLow && (treeLodDist <= 0 || dist > treeLodDist)
+          treeUltraLow && (treeLodDist <= 0 || d2 > lodR * lodR)
             ? 2
-            : dist > ultraDist
+            : d2 > ultraR * ultraR
               ? 2
-              : dist > treeLodDist
+              : d2 > lodR * lodR
                 ? 1
                 : 0;
         if (nextLevel !== sec.lodLevel) {
@@ -2652,6 +2705,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
           sec.canopyInst.geometry =
             nextLevel === 2 ? canopyUltraGeo : nextLevel === 1 ? canopyLodGeo : canopyGeo;
         }
+      } else {
+        sec.trunkInst.visible = false;
       }
     }
 
@@ -2681,14 +2736,23 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
 
     if (grassDensity > 0) {
       const gMaxDist = grassDensity >= 0.8 ? 190 : 95;
+      const gMidDist = gMaxDist * 0.55;
       for (let i = 0; i < grassSectors.length; i++) {
         const gs = grassSectors[i];
-        const dist = Math.hypot(gs.cx - px, gs.cz - pz) - gs.radius;
-        const vis = dist <= gMaxDist;
+        const dx = gs.cx - px;
+        const dz = gs.cz - pz;
+        const d2 = dx * dx + dz * dz;
+        const maxR = gMaxDist + gs.radius;
+        const vis = d2 <= maxR * maxR;
         gs.inst.visible = vis;
         if (vis) {
-          const factor = dist > gMaxDist * 0.55 ? grassDensity * 0.55 : grassDensity;
-          gs.inst.count = Math.max(1, Math.floor(gs.fullCount * factor));
+          const midR = gMidDist + gs.radius;
+          const factor = d2 > midR * midR ? grassDensity * 0.55 : grassDensity;
+          const nextCount = Math.max(1, Math.floor(gs.fullCount * factor));
+          if (nextCount !== gs.lastCount) {
+            gs.lastCount = nextCount;
+            gs.inst.count = nextCount;
+          }
         }
       }
     }
@@ -2787,27 +2851,13 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
         }
       }
       skyscraperWindowsApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
+      interiorLightRig.setAllowLights(!isPotato);
       elevatorsApi.setAllowLights(!isPotato);
-      houseRemodelApi.setAllowLights(!isPotato);
-      fnafPizzeriaApi.setAllowLights(!isPotato);
-      fastfoodStoreApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
-      fastfoodStoreApi.setAllowLights(!isPotato);
-      casa1RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
-      casa1RemodelApi.setAllowLights(!isPotato);
-      casa2RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
-      casa2RemodelApi.setAllowLights(!isPotato);
-      casa3RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
-      casa3RemodelApi.setAllowLights(!isPotato);
-      casa4RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
-      casa4RemodelApi.setAllowLights(!isPotato);
-      casa5RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
-      casa5RemodelApi.setAllowLights(!isPotato);
-      casa6RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
-      casa6RemodelApi.setAllowLights(!isPotato);
-      batchHousesRemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
-      batchHousesRemodelApi.setAllowLights(!isPotato);
-      residentialBuildingsRemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
-      residentialBuildingsRemodelApi.setAllowLights(!isPotato);
+      const qOpts = { fastGlass: !usePbrMaps || isPotato, isPotato };
+      for (let i = 0; i < remodelApis.length; i++) {
+        remodelApis[i].setQuality(qOpts);
+        remodelApis[i].setAllowLights(!isPotato);
+      }
     }
 
     grassDensity = preset.grassDensity ?? 0;
@@ -2819,6 +2869,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
 
     firefliesEnabled = Boolean(preset.fireflies);
     firefliesPoints.visible = firefliesEnabled;
+    lastLodX = Infinity;
+    lastLodZ = Infinity;
   }
 
   function sampleSurfaceAt(x, z, footY, maxStep = 0.62) {
@@ -2891,18 +2943,31 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
       collider.resolveHorizontal(pos, footY, radius, structuresGroup.visible, treesGroup.visible);
       if (structuresGroup.visible) {
         elevatorsApi.resolveCollisions(pos, footY, radius);
-        houseRemodelApi.resolveCollisions(pos, footY, radius);
-        fnafPizzeriaApi.resolveCollisions(pos, footY, radius);
-        fastfoodStoreApi.resolveCollisions(pos, footY, radius);
-        casa1RemodelApi.resolveCollisions(pos, footY, radius);
-        casa2RemodelApi.resolveCollisions(pos, footY, radius);
-        casa3RemodelApi.resolveCollisions(pos, footY, radius);
-        casa4RemodelApi.resolveCollisions(pos, footY, radius);
-        casa5RemodelApi.resolveCollisions(pos, footY, radius);
-        casa6RemodelApi.resolveCollisions(pos, footY, radius);
-        batchHousesRemodelApi.resolveCollisions(pos, footY, radius);
-        residentialBuildingsRemodelApi.resolveCollisions(pos, footY, radius);
+        for (let i = 0; i < remodelApis.length; i++) {
+          remodelApis[i].resolveCollisions(pos, footY, radius);
+        }
       }
+    },
+    updateInteractive: (dt, playerPos, footY, flyMode, nightFactor) => {
+      interiorLightRig.beginFrame();
+      elevatorsApi.update(dt, playerPos, footY, flyMode);
+      for (let i = 0; i < remodelApis.length; i++) {
+        remodelApis[i].update(dt, playerPos, footY, flyMode, nightFactor);
+      }
+      interiorLightRig.commitFrame();
+    },
+    getDoorPrompt: () => {
+      for (let i = 0; i < remodelApis.length; i++) {
+        const prompt = remodelApis[i].getPrompt();
+        if (prompt) return prompt;
+      }
+      return null;
+    },
+    toggleNearestDoor: () => {
+      for (let i = 0; i < remodelApis.length; i++) {
+        if (remodelApis[i].toggleNearestDoor()) return true;
+      }
+      return false;
     },
     sampleCeilingAt: (x, z, footY) => {
       if (!structuresGroup.visible) return Infinity;

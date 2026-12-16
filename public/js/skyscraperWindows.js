@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freezeStaticSubtree } from './renderOpt.js';
 
 // Matches elevator shafts in elevators.js so shaft openings are never glazed
 const ELEVATOR_SHAFTS = [
@@ -750,7 +751,10 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
     }
   }
 
+  freezeStaticSubtree(group);
+
   let currentFastGlass = false;
+  let lastIsPotato = null;
 
   return {
     group,
@@ -761,9 +765,6 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
       const isPotato = typeof opts === 'boolean' ? opts : Boolean(opts?.isPotato);
       const fastGlass = typeof opts === 'boolean' ? opts : Boolean(opts?.fastGlass || isPotato);
 
-      glassMat.envMapIntensity = isPotato ? 0.9 : 2.35;
-      frameMat.envMapIntensity = isPotato ? 0.0 : 1.15;
-
       if (fastGlass !== currentFastGlass) {
         currentFastGlass = fastGlass;
         const targetGlassMat = fastGlass ? ecoGlassMat : glassMat;
@@ -771,6 +772,12 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
           glassMeshes[i].material = targetGlassMat;
         }
       }
+
+      if (isPotato === lastIsPotato) return;
+      lastIsPotato = isPotato;
+
+      glassMat.envMapIntensity = isPotato ? 0.9 : 2.35;
+      frameMat.envMapIntensity = isPotato ? 0.0 : 1.15;
 
       for (let i = 0; i < mullionMeshes.length; i++) {
         mullionMeshes[i].castShadow = !isPotato;

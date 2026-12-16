@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  freezeStaticSubtree,
+  getSharedGlassMaterials,
+  getSharedStandardMaterial,
+} from './renderOpt.js';
 
 // BoisMarket & Bistro Remodel inside Downtown Fastfood (chunk [2,2]):
 // Bounds: X in [60.40, 92.70], Z in [9.89, 27.73], Floor Y = 4.57, Ceiling Y = 7.98.
@@ -422,7 +427,7 @@ function createStoreSignAtlas(maxAniso) {
   return tex;
 }
 
-export function createFastfoodStore(renderer, collider, surfaceIndex, cullableBuildings) {
+export function createFastfoodStore(renderer, collider, surfaceIndex, cullableBuildings, interiorLightRig = null) {
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const group = new THREE.Group();
   group.name = 'Tienda Urbana BoisMarket';
@@ -430,53 +435,35 @@ export function createFastfoodStore(renderer, collider, surfaceIndex, cullableBu
   const terrazzoTex = createTerrazzoFloorTexture(maxAniso);
   const woodTex = createCafeWoodTexture(maxAniso);
   const atlasTex = createStoreSignAtlas(maxAniso);
+  const { glass: sharedGlass, ecoGlass: sharedEcoGlass } = getSharedGlassMaterials();
 
   const materials = {
-    tileFloor: new THREE.MeshStandardMaterial({ map: terrazzoTex, roughness: 0.42, metalness: 0.06 }),
-    woodFloor: new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.56, metalness: 0.04 }),
-    darkMetal: new THREE.MeshStandardMaterial({ color: 0x1e252e, roughness: 0.34, metalness: 0.78 }),
-    steel: new THREE.MeshStandardMaterial({ color: 0xc4cdd6, roughness: 0.24, metalness: 0.86 }),
-    counterWood: new THREE.MeshStandardMaterial({ color: 0x875a36, roughness: 0.54, metalness: 0.05 }),
-    stoneWhite: new THREE.MeshStandardMaterial({ color: 0xf1f3f6, roughness: 0.24, metalness: 0.06 }),
-    fabricDark: new THREE.MeshStandardMaterial({ color: 0x293545, roughness: 0.88, metalness: 0.02 }),
-    fabricWarm: new THREE.MeshStandardMaterial({ color: 0xc83f39, roughness: 0.82, metalness: 0.04 }),
-    merchRed: new THREE.MeshStandardMaterial({ color: 0xd63939, roughness: 0.5, metalness: 0.08 }),
-    merchBlue: new THREE.MeshStandardMaterial({ color: 0x2b6ec7, roughness: 0.48, metalness: 0.08 }),
-    merchGold: new THREE.MeshStandardMaterial({ color: 0xe8b532, roughness: 0.48, metalness: 0.08 }),
-    merchGreen: new THREE.MeshStandardMaterial({ color: 0x359656, roughness: 0.52, metalness: 0.06 }),
-    glowWarm: new THREE.MeshStandardMaterial({
-      color: 0xfff3d9,
-      emissive: 0xffd18c,
+    tileFloor: getSharedStandardMaterial('fastfood_tileFloor', { map: terrazzoTex, roughness: 0.42, metalness: 0.06 }),
+    woodFloor: getSharedStandardMaterial('fastfood_woodFloor', { map: woodTex, roughness: 0.56, metalness: 0.04 }),
+    darkMetal: getSharedStandardMaterial('fastfood_darkMetal', { color: 0x1e252e, roughness: 0.34, metalness: 0.78 }),
+    steel: getSharedStandardMaterial('fastfood_steel', { color: 0xc4cdd6, roughness: 0.24, metalness: 0.86 }),
+    counterWood: getSharedStandardMaterial('fastfood_counterWood', { color: 0x875a36, roughness: 0.54, metalness: 0.05 }),
+    stoneWhite: getSharedStandardMaterial('fastfood_stoneWhite', { color: 0xf1f3f6, roughness: 0.24, metalness: 0.06 }),
+    fabricDark: getSharedStandardMaterial('fastfood_fabricDark', { color: 0x293545, roughness: 0.88, metalness: 0.02 }),
+    fabricWarm: getSharedStandardMaterial('fastfood_fabricWarm', { color: 0xc83f39, roughness: 0.82, metalness: 0.04 }),
+    merchRed: getSharedStandardMaterial('fastfood_merchRed', { color: 0xd63939, roughness: 0.5, metalness: 0.08 }),
+    merchBlue: getSharedStandardMaterial('fastfood_merchBlue', { color: 0x2b6ec7, roughness: 0.48, metalness: 0.08 }),
+    merchGold: getSharedStandardMaterial('fastfood_merchGold', { color: 0xe8b532, roughness: 0.48, metalness: 0.08 }),
+    merchGreen: getSharedStandardMaterial('fastfood_merchGreen', { color: 0x359656, roughness: 0.52, metalness: 0.06 }),
+    glowWarm: getSharedStandardMaterial('shared_glowWarm', {
+      color: 0xfff3d8,
+      emissive: 0xffcc80,
       emissiveIntensity: 1.45,
-      roughness: 0.25,
+      roughness: 0.24,
     }),
-    glowCool: new THREE.MeshStandardMaterial({
+    glowCool: getSharedStandardMaterial('fastfood_glowCool', {
       color: 0xdbf4ff,
       emissive: 0x62d0ff,
       emissiveIntensity: 1.25,
       roughness: 0.25,
     }),
-    glass: new THREE.MeshPhysicalMaterial({
-      color: 0xa6e1ff,
-      roughness: 0.04,
-      metalness: 0.10,
-      ior: 1.52,
-      reflectivity: 1.0,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      envMapIntensity: 2.1,
-      transparent: true,
-      opacity: 0.34,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-    ecoGlass: new THREE.MeshLambertMaterial({
-      color: 0x7cb8df,
-      transparent: true,
-      opacity: 0.30,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
+    glass: sharedGlass,
+    ecoGlass: sharedEcoGlass,
   };
 
   const B = {
@@ -992,72 +979,102 @@ export function createFastfoodStore(renderer, collider, surfaceIndex, cullableBu
   addDoubleGlassDoor('south', 'Puerta Terraza Sur', 'z', 25.02, 75.59, 77.86);
   addDoubleGlassDoor('west', 'Puerta Cocina / Patio', 'z', 18.76, 62.39, 64.66);
 
-  // =========================================================================
-  // 9. PROXIMITY STORE LIGHTING (2 pooled PointLights, zero runtime shader flips)
-  // =========================================================================
-  const lightA = new THREE.PointLight(0xffe6bd, 0, 19, 1.35);
-  const lightB = new THREE.PointLight(0xe2f4ff, 0, 19, 1.35);
-  group.add(lightA, lightB);
+  const dynDoorPivots = [];
+  for (let i = 0; i < doors.length; i++) {
+    dynDoorPivots.push(doors[i].leafGroupA, doors[i].leafGroupB);
+  }
+  freezeStaticSubtree(group, dynDoorPivots);
 
   let nearestDoor = null;
-  let allowLights = true;
+  let animatingDoors = 0;
+  let closedDoorCount = 0;
+  let currentFastGlass = false;
+
+  const recountClosed = () => {
+    let c = 0;
+    for (let i = 0; i < doors.length; i++) {
+      if (doors[i].angle <= 0.65 || !doors[i].isOpen) c++;
+    }
+    closedDoorCount = c;
+  };
 
   function update(dt, playerPos, footY, flyMode, nightFactor = 0) {
     if (!group.visible) {
       nearestDoor = null;
-      lightA.intensity = 0;
-      lightB.intensity = 0;
       return;
     }
 
-    let bestDoor = null;
-    let bestD2 = 2.8 * 2.8;
-    for (let i = 0; i < doors.length; i++) {
-      const d = doors[i];
-      const target = d.isOpen ? d.openAngle : 0;
-      if (Math.abs(d.angle - target) > 0.002) {
-        d.angle = THREE.MathUtils.damp(d.angle, target, 10, dt);
-        d.leafGroupA.rotation.y = d.baseRot + d.angle;
-        d.leafGroupB.rotation.y = d.baseRot - d.angle;
+    if (animatingDoors > 0) {
+      let still = 0;
+      for (let i = 0; i < doors.length; i++) {
+        const d = doors[i];
+        const target = d.isOpen ? d.openAngle : 0;
+        if (Math.abs(d.angle - target) > 0.002) {
+          d.angle = THREE.MathUtils.damp(d.angle, target, 10, dt);
+          d.leafGroupA.rotation.y = d.baseRot + d.angle;
+          d.leafGroupB.rotation.y = d.baseRot - d.angle;
+          still++;
+        } else if (d.angle !== target) {
+          d.angle = target;
+          d.leafGroupA.rotation.y = d.baseRot + target;
+          d.leafGroupB.rotation.y = d.baseRot - target;
+        }
       }
-      const dx = playerPos.x - d.midX;
-      const dz = playerPos.z - d.midZ;
-      const d2 = dx * dx + dz * dz;
-      if (!flyMode && d2 <= bestD2 && Math.abs(footY - F) < 1.9) {
-        bestD2 = d2;
-        bestDoor = d;
+      animatingDoors = still;
+      recountClosed();
+    }
+
+    const dxS = playerPos.x - 76.55;
+    const dzS = playerPos.z - 18.81;
+    const distStoreSq = dxS * dxS + dzS * dzS;
+
+    if (!flyMode && distStoreSq <= 24 * 24 && Math.abs(footY - F) < 1.9) {
+      let bestDoor = null;
+      let bestD2 = 2.8 * 2.8;
+      for (let i = 0; i < doors.length; i++) {
+        const d = doors[i];
+        const dx = playerPos.x - d.midX;
+        const dz = playerPos.z - d.midZ;
+        const d2 = dx * dx + dz * dz;
+        if (d2 <= bestD2) {
+          bestD2 = d2;
+          bestDoor = d;
+        }
       }
-    }
-    nearestDoor = bestDoor;
-
-    if (!allowLights) {
-      lightA.intensity = 0;
-      lightB.intensity = 0;
-      return;
+      nearestDoor = bestDoor;
+    } else {
+      nearestDoor = null;
     }
 
-    const distStore = Math.hypot(playerPos.x - 76.55, playerPos.z - 18.81);
-    if (distStore > 38) {
-      lightA.intensity = 0;
-      lightB.intensity = 0;
-      return;
-    }
-
+    if (!interiorLightRig || distStoreSq > 38 * 38) return;
+    const distStore = Math.sqrt(distStoreSq);
     const fade = THREE.MathUtils.clamp(1 - (distStore - 24) / 14, 0, 1);
     const boost = THREE.MathUtils.lerp(1.35, 2.55, nightFactor);
-    // Warm lighting over Café/Checkout (east side), crisp retail light over aisles/lobby
-    lightA.position.set(85.2, C - 0.55, 18.8);
-    lightB.position.set(76.2, C - 0.55, 16.5);
-    lightA.intensity = boost * fade;
-    lightB.intensity = boost * 0.9 * fade;
+    interiorLightRig.submit(distStoreSq, {
+      ax: 85.2,
+      ay: C - 0.55,
+      az: 18.8,
+      colorA: 0xffe6bd,
+      intensityA: boost * fade,
+      distA: 19,
+      decayA: 1.35,
+      hasB: true,
+      bx: 76.2,
+      by: C - 0.55,
+      bz: 16.5,
+      colorB: 0xe2f4ff,
+      intensityB: boost * 0.9 * fade,
+      distB: 19,
+      decayB: 1.35,
+    });
   }
 
   function resolveCollisions(pos, footY, radius) {
-    if (!group.visible) return;
+    if (closedDoorCount === 0 || !group.visible) return;
     if (footY < F - 0.6 || footY > C + 0.5) return;
     for (let i = 0; i < doors.length; i++) {
       const d = doors[i];
-      if (d.angle > 0.65) continue; // Walk straight through when doors are swung open
+      if (d.angle > 0.65) continue;
       const ax = d.axis === 'z' ? d.s0 : d.fixedPos;
       const az = d.axis === 'z' ? d.fixedPos : d.s0;
       const bx = d.axis === 'z' ? d.s1 : d.fixedPos;
@@ -1085,6 +1102,8 @@ export function createFastfoodStore(renderer, collider, surfaceIndex, cullableBu
   function toggleNearestDoor() {
     if (!nearestDoor) return false;
     nearestDoor.isOpen = !nearestDoor.isOpen;
+    animatingDoors = doors.length;
+    recountClosed();
     return true;
   }
 
@@ -1093,10 +1112,11 @@ export function createFastfoodStore(renderer, collider, surfaceIndex, cullableBu
     return `${nearestDoor.label} · [E] ${nearestDoor.isOpen ? 'Cerrar' : 'Abrir'}`;
   }
 
-  let currentFastGlass = false;
-
   return {
     group,
+    cx: 76.55,
+    cz: 18.81,
+    radius: 22,
     update,
     resolveCollisions,
     toggleNearestDoor,
@@ -1113,14 +1133,6 @@ export function createFastfoodStore(renderer, collider, surfaceIndex, cullableBu
         }
       }
     },
-    setAllowLights: (enabled) => {
-      allowLights = Boolean(enabled);
-      lightA.visible = allowLights;
-      lightB.visible = allowLights;
-      if (!allowLights) {
-        lightA.intensity = 0;
-        lightB.intensity = 0;
-      }
-    },
+    setAllowLights: () => {},
   };
 }

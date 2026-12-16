@@ -260,7 +260,7 @@ function applyQualityPreset(key, { resetCap = true, fromAuto = false } = {}) {
   atmosphere.setQuality(p);
   if (worldApi) {
     worldApi.setQuality(p);
-    worldApi.updateLod(playerPos);
+    worldApi.updateLod(playerPos, true);
   }
   if (terrainApi) {
     terrainApi.setQuality(p);
@@ -270,7 +270,7 @@ function applyQualityPreset(key, { resetCap = true, fromAuto = false } = {}) {
     nightApi.setAllowShadows(p.nightShadows);
     const maxNightLights = p.id === 'ultra' ? 8 : p.id === 'balanced' ? 4 : p.id === 'eco' ? 2 : 0;
     nightApi.setMaxLights(maxNightLights);
-    nightApi.setQuality?.(p);
+    nightApi.setQuality?.({ ...p, poleShadows: p.id === 'ultra' });
   }
   if (weatherApi) weatherApi.setDensity(p.weatherDensity ?? 0.72, Boolean(p.weatherSplashes));
 
@@ -462,7 +462,7 @@ function teleportToPoi(poi) {
   }
   isGrounded = !flyMode;
   updateModeUi();
-  if (worldApi) worldApi.updateLod(playerPos);
+  if (worldApi) worldApi.updateLod(playerPos, true);
   if (terrainApi) terrainApi.updateLod?.(playerPos, QUALITY_PRESETS[currentPresetKey].farClip);
   if (minimapApi) minimapApi.forceRedraw();
 }
@@ -491,7 +491,7 @@ function teleportToCoords(wx, wz) {
   jumpBufferTimer = 0;
   isGrounded = !flyMode;
   updateModeUi();
-  if (worldApi) worldApi.updateLod(playerPos);
+  if (worldApi) worldApi.updateLod(playerPos, true);
   if (terrainApi) terrainApi.updateLod?.(playerPos, QUALITY_PRESETS[currentPresetKey].farClip);
   if (minimapApi) minimapApi.forceRedraw();
 }
@@ -524,7 +524,7 @@ function teleportToBuilding(entry) {
   poiListEl.querySelectorAll('.poi-btn').forEach((b) => b.classList.remove('active'));
   if (minimapApi) minimapApi.setActivePoi(-1);
   updateModeUi();
-  if (worldApi) worldApi.updateLod(playerPos);
+  if (worldApi) worldApi.updateLod(playerPos, true);
   if (terrainApi) terrainApi.updateLod?.(playerPos, QUALITY_PRESETS[currentPresetKey].farClip);
   if (minimapApi) minimapApi.forceRedraw();
 }
@@ -668,6 +668,8 @@ async function initWorld() {
     worldApi = await createWorld(renderer, manifestData, terrainApi.groundAt, {
       splatRgbImage: terrainApi.splatRgbImage,
       splatRoadImage: terrainApi.splatRoadImage,
+      splatRgbPixels: terrainApi.splatRgbPixels,
+      splatRoadPixels: terrainApi.splatRoadPixels,
     });
     scene.add(worldApi.structuresGroup);
     scene.add(worldApi.treesGroup);
@@ -693,6 +695,8 @@ async function initWorld() {
       groundAt: terrainApi.groundAt,
       splatRgbImage: terrainApi.splatRgbImage,
       splatRoadImage: terrainApi.splatRoadImage,
+      splatRgbPixels: terrainApi.splatRgbPixels,
+      splatRoadPixels: terrainApi.splatRoadPixels,
       pois: manifestData.pois,
       elevators: ELEVATOR_BANKS,
       onInteract: markActive,
@@ -720,7 +724,7 @@ async function initWorld() {
         poiListEl.querySelectorAll('.poi-btn').forEach((b) => b.classList.remove('active'));
         minimapApi.setActivePoi(-1);
         updateModeUi();
-        if (worldApi) worldApi.updateLod(playerPos);
+        if (worldApi) worldApi.updateLod(playerPos, true);
         if (terrainApi) terrainApi.updateLod?.(playerPos, QUALITY_PRESETS[currentPresetKey].farClip);
         if (minimapApi) minimapApi.forceRedraw();
       },
@@ -844,19 +848,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyE' && !e.repeat && !flyMode && worldReady) {
     if (worldApi?.elevators && (worldApi.elevators.callNearest() || worldApi.elevators.expressRide())) {
       updateElevatorUi();
-    } else if (
-      worldApi?.houseRemodel?.toggleNearestDoor() ||
-      worldApi?.fnafPizzeria?.toggleNearestDoor() ||
-      worldApi?.fastfoodStore?.toggleNearestDoor() ||
-      worldApi?.casa1Remodel?.toggleNearestDoor() ||
-      worldApi?.casa2Remodel?.toggleNearestDoor() ||
-      worldApi?.casa3Remodel?.toggleNearestDoor() ||
-      worldApi?.casa4Remodel?.toggleNearestDoor() ||
-      worldApi?.casa5Remodel?.toggleNearestDoor() ||
-      worldApi?.casa6Remodel?.toggleNearestDoor() ||
-      worldApi?.batchHousesRemodel?.toggleNearestDoor() ||
-      worldApi?.residentialBuildingsRemodel?.toggleNearestDoor()
-    ) {
+    } else if (worldApi?.toggleNearestDoor?.()) {
       updateDoorUi();
     }
   } else if (e.code === 'KeyR' && !e.repeat && !flyMode && worldReady && worldApi?.elevators) {
@@ -1050,7 +1042,6 @@ lightButtons.forEach((btn) => {
     if (worldReady) {
       const nf = atmosphere.getNightFactor();
       if (nightApi) nightApi.updateNightLights(elapsed, playerPos, nf);
-      if (!isSoftwareGl) renderer.compile(scene, camera);
       telemetry.resetAutoAdaptTimer();
     }
     telemetry.logEvent('light', activeLightKey);
@@ -1066,8 +1057,7 @@ weatherButtons.forEach((btn) => {
     if (weatherApi) weatherApi.setWeather(activeWeather);
     atmosphere.setWeather(activeWeather);
     renderer.shadowMap.needsUpdate = true;
-    if (worldReady && !isSoftwareGl) {
-      renderer.compile(scene, camera);
+    if (worldReady) {
       telemetry.resetAutoAdaptTimer();
     }
     telemetry.logEvent('weather', activeWeather);
@@ -1215,21 +1205,7 @@ document.addEventListener('visibilitychange', () => {
 
 let lastDoorPrompt = '';
 function updateDoorUi() {
-  const prompt = !elevActiveFlag
-    ? (
-      worldApi?.houseRemodel?.getPrompt() ||
-      worldApi?.fnafPizzeria?.getPrompt() ||
-      worldApi?.fastfoodStore?.getPrompt() ||
-      worldApi?.casa1Remodel?.getPrompt() ||
-      worldApi?.casa2Remodel?.getPrompt() ||
-      worldApi?.casa3Remodel?.getPrompt() ||
-      worldApi?.casa4Remodel?.getPrompt() ||
-      worldApi?.casa5Remodel?.getPrompt() ||
-      worldApi?.casa6Remodel?.getPrompt() ||
-      worldApi?.batchHousesRemodel?.getPrompt() ||
-      worldApi?.residentialBuildingsRemodel?.getPrompt()
-    )
-    : null;
+  const prompt = !elevActiveFlag ? (worldApi?.getDoorPrompt?.() ?? null) : null;
   if (!prompt) {
     if (lastDoorPrompt !== '') {
       lastDoorPrompt = '';
@@ -1247,44 +1223,9 @@ function updateDoorUi() {
 function updatePlayer(dt) {
   if (!worldReady) return;
   const nightFactor = atmosphere.getNightFactor();
-  if (worldApi?.elevators) {
-    worldApi.elevators.update(dt, playerPos, playerPos.y - 1.72, flyMode);
+  if (worldApi?.updateInteractive) {
+    worldApi.updateInteractive(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
     updateElevatorUi();
-  }
-  if (worldApi?.houseRemodel) {
-    worldApi.houseRemodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
-  }
-  if (worldApi?.fnafPizzeria) {
-    worldApi.fnafPizzeria.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
-  }
-  if (worldApi?.fastfoodStore) {
-    worldApi.fastfoodStore.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
-  }
-  if (worldApi?.casa1Remodel) {
-    worldApi.casa1Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
-  }
-  if (worldApi?.casa2Remodel) {
-    worldApi.casa2Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
-  }
-  if (worldApi?.casa3Remodel) {
-    worldApi.casa3Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
-  }
-  if (worldApi?.casa4Remodel) {
-    worldApi.casa4Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
-  }
-  if (worldApi?.casa5Remodel) {
-    worldApi.casa5Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
-  }
-  if (worldApi?.casa6Remodel) {
-    worldApi.casa6Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
-  }
-  if (worldApi?.batchHousesRemodel) {
-    worldApi.batchHousesRemodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
-  }
-  if (worldApi?.residentialBuildingsRemodel) {
-    worldApi.residentialBuildingsRemodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
-  }
-  if (worldApi?.houseRemodel || worldApi?.fnafPizzeria || worldApi?.fastfoodStore || worldApi?.casa1Remodel || worldApi?.casa2Remodel || worldApi?.casa3Remodel || worldApi?.casa4Remodel || worldApi?.casa5Remodel || worldApi?.casa6Remodel || worldApi?.batchHousesRemodel || worldApi?.residentialBuildingsRemodel) {
     updateDoorUi();
   }
   const boost = keys.ShiftLeft || keys.ShiftRight;

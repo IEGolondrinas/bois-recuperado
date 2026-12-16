@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freezeStaticSubtree } from './renderOpt.js';
 
 function makeRand(seedInit) {
   let seed = seedInit;
@@ -206,6 +207,20 @@ function createWaterNormalMap(maxAnisotropy) {
 
 function maxAnisoCheck(maxAnisotropy) {
   return Math.max(1, maxAnisotropy || 1);
+}
+
+function extractImagePixels(img) {
+  if (!img || !img.width || !img.height) return null;
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  return {
+    w: img.width,
+    h: img.height,
+    data: ctx.getImageData(0, 0, img.width, img.height).data,
+  };
 }
 
 export async function createTerrainAndWater(renderer, terrainMeta) {
@@ -735,6 +750,12 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
   outerWater.position.y = terrainMeta.waterLevel;
   waterMesh.add(outerWater);
 
+  freezeStaticSubtree(terrainMesh);
+  freezeStaticSubtree(waterMesh);
+
+  const splatRgbPixels = extractImagePixels(splatRgbTex.image);
+  const splatRoadPixels = extractImagePixels(splatRoadTex.image);
+
   let waterAnimEnabled = true;
   function updateWater(dt, elapsed, sunDir, camY = Infinity) {
     if (sunDir) waterSunDir.value.copy(sunDir);
@@ -748,10 +769,24 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
     waterTime.value = elapsed;
   }
 
+  let lastLodX = NaN;
+  let lastLodZ = NaN;
+  let lastLodFar = -1;
   function updateLod(playerPos, farClip = 1450) {
-    outerWater.visible = farClip > 450;
     const px = playerPos.x;
     const pz = playerPos.z;
+    if (
+      farClip === lastLodFar &&
+      Math.abs(px - lastLodX) < 3 &&
+      Math.abs(pz - lastLodZ) < 3
+    ) {
+      return;
+    }
+    lastLodX = px;
+    lastLodZ = pz;
+    lastLodFar = farClip;
+
+    outerWater.visible = farClip > 450;
     const padDist = farClip + 40;
     const tiles = terrainMesh.children;
     for (let i = 0; i < tiles.length; i++) {
@@ -849,5 +884,7 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
     setQuality,
     splatRoadImage: splatRoadTex.image,
     splatRgbImage: splatRgbTex.image,
+    splatRgbPixels,
+    splatRoadPixels,
   };
 }

@@ -1,4 +1,10 @@
 import * as THREE from 'three';
+import {
+  freezeStaticSubtree,
+  getCachedCanvasTexture,
+  getSharedGlassMaterials,
+  getSharedStandardMaterial,
+} from './renderOpt.js';
 
 const F = 0.0;
 const C = 3.5;
@@ -939,16 +945,95 @@ function createPlaqueGeo(index) {
   return geo;
 }
 
-export function createBatchHousesRemodel(renderer, collider, surfaceIndex, cullableBuildings) {
+export function createBatchHousesRemodel(renderer, collider, surfaceIndex, cullableBuildings, interiorLightRig = null) {
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const rootGroup = new THREE.Group();
   rootGroup.name = 'Casas Remodeladas #07-#33';
 
-  const woodWarmTex = createPlankTexture('#8b5732', ['#966039', '#7f4d2a', '#a16b43', '#875430'], 'rgba(38,20,8,0.34)', maxAniso);
-  const woodLightTex = createPlankTexture('#c6a47e', ['#cea982', '#be9b74', '#d4b38e', '#b9966f'], 'rgba(72,48,24,0.28)', maxAniso);
-  const terrazzoTex = createTerrazzoTexture(maxAniso);
-  const slateTileTex = createSlateTileTexture(maxAniso);
-  const geoTileTex = createGeoTileTexture(maxAniso);
+  const woodWarmTex = getCachedCanvasTexture('plank_teak_warm', 256, maxAniso, (ctx) => {
+    const tones = ['#966039', '#7f4d2a', '#a16b43', '#875430'];
+    ctx.fillStyle = '#8b5732';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < 8; r++) {
+      const y = r * 32;
+      const off = (r % 2) * 64;
+      for (let col = -1; col < 3; col++) {
+        ctx.fillStyle = tones[(r * 3 + col + 4) % tones.length];
+        ctx.fillRect(col * 128 + off, y, 128, 32);
+        ctx.strokeStyle = 'rgba(38,20,8,0.34)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(col * 128 + off, y, 128, 32);
+      }
+    }
+  });
+  const woodLightTex = getCachedCanvasTexture('plank_oak_light', 256, maxAniso, (ctx) => {
+    const tones = ['#cea982', '#be9b74', '#d4b38e', '#b9966f'];
+    ctx.fillStyle = '#c6a47e';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < 8; r++) {
+      const y = r * 32;
+      const off = (r % 2) * 64;
+      for (let col = -1; col < 3; col++) {
+        ctx.fillStyle = tones[(r * 3 + col + 4) % tones.length];
+        ctx.fillRect(col * 128 + off, y, 128, 32);
+        ctx.strokeStyle = 'rgba(72,48,24,0.28)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(col * 128 + off, y, 128, 32);
+      }
+    }
+  });
+  const terrazzoTex = getCachedCanvasTexture('floor_terrazzo', 256, maxAniso, (ctx) => {
+    ctx.fillStyle = '#ebe4d6';
+    ctx.fillRect(0, 0, 256, 256);
+    const chips = ['#4f705c', '#c7724c', '#d5b982', '#52575e', '#b9ae9b'];
+    let seed = 8191;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < 340; i++) {
+      ctx.fillStyle = chips[i % chips.length];
+      ctx.fillRect(rand() * 256, rand() * 256, 2 + rand() * 5, 2 + rand() * 5);
+    }
+    ctx.strokeStyle = 'rgba(136, 126, 110, 0.36)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i <= 256; i += 64) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+    }
+  });
+  const slateTileTex = getCachedCanvasTexture('floor_slatetile', 256, maxAniso, (ctx) => {
+    ctx.fillStyle = '#4a5159';
+    ctx.fillRect(0, 0, 256, 256);
+    const tiles = ['#525a63', '#444b53', '#5c646d', '#495058'];
+    for (let r = 0; r < 4; r++) {
+      for (let col = 0; col < 4; col++) {
+        ctx.fillStyle = tiles[(r * 3 + col) % tiles.length];
+        ctx.fillRect(col * 64 + 2, r * 64 + 2, 60, 60);
+      }
+    }
+  });
+  const geoTileTex = getCachedCanvasTexture('floor_geotile', 256, maxAniso, (ctx) => {
+    ctx.fillStyle = '#e5ded0';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < 4; r++) {
+      for (let col = 0; col < 4; col++) {
+        const x = col * 64;
+        const y = r * 64;
+        ctx.fillStyle = (r + col) % 2 === 0 ? '#3f6a73' : '#cf9658';
+        ctx.beginPath();
+        ctx.arc(x + 32, y + 32, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f4efe5';
+        ctx.beginPath();
+        ctx.arc(x + 32, y + 32, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#c5baa7';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, 64, 64);
+      }
+    }
+  });
   const artAtlasTex = createArtAtlasTexture(maxAniso);
   const plaquesAtlasTex = createPlaquesAtlasTexture(maxAniso);
 
@@ -960,53 +1045,33 @@ export function createBatchHousesRemodel(renderer, collider, surfaceIndex, culla
     geoTile: geoTileTex,
   };
 
-  const sharedPlaster = new THREE.MeshStandardMaterial({ color: 0xf1eadc, roughness: 0.88, metalness: 0.01 });
-  const sharedMarble = new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.20, metalness: 0.04 });
-  const sharedBrass = new THREE.MeshStandardMaterial({ color: 0xd9af62, roughness: 0.24, metalness: 0.88 });
-  const sharedTerrazzo = new THREE.MeshStandardMaterial({ map: terrazzoTex, roughness: 0.32, metalness: 0.04 });
-  const sharedGlow = new THREE.MeshStandardMaterial({
+  const sharedPlaster = getSharedStandardMaterial('shared_plaster', { color: 0xf1eadc, roughness: 0.88, metalness: 0.01 });
+  const sharedMarble = getSharedStandardMaterial('shared_marble', { color: 0xf6f3ec, roughness: 0.20, metalness: 0.04 });
+  const sharedBrass = getSharedStandardMaterial('shared_brass', { color: 0xd9af62, roughness: 0.24, metalness: 0.88 });
+  const sharedTerrazzo = getSharedStandardMaterial('shared_terrazzo', { map: terrazzoTex, roughness: 0.32, metalness: 0.04 });
+  const sharedGlow = getSharedStandardMaterial('shared_glowWarm', {
     color: 0xfff3d8,
     emissive: 0xffc46b,
     emissiveIntensity: 1.45,
     roughness: 0.24,
   });
-  const sharedGlass = new THREE.MeshPhysicalMaterial({
-    color: 0xb2e6ff,
-    roughness: 0.05,
-    metalness: 0.08,
-    ior: 1.52,
-    reflectivity: 0.95,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 1.9,
-    transparent: true,
-    opacity: 0.33,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  const sharedEcoGlass = new THREE.MeshLambertMaterial({
-    color: 0x86c4e6,
-    transparent: true,
-    opacity: 0.30,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
+  const { glass: sharedGlass, ecoGlass: sharedEcoGlass } = getSharedGlassMaterials();
   const sharedSignsMat = new THREE.MeshBasicMaterial({ map: artAtlasTex, side: THREE.DoubleSide });
   const sharedPlaqueMat = new THREE.MeshBasicMaterial({ map: plaquesAtlasTex, side: THREE.DoubleSide });
 
-  const themeMatSets = THEMES.map((t) => ({
-    floorMain: new THREE.MeshStandardMaterial({ map: floorMaps[t.floorKey], roughness: 0.46, metalness: 0.04 }),
-    floorBath: new THREE.MeshStandardMaterial({ map: floorMaps[t.bathKey], roughness: 0.40, metalness: 0.04 }),
+  const themeMatSets = THEMES.map((t, idx) => ({
+    floorMain: getSharedStandardMaterial(`batch_floor_${t.floorKey}`, { map: floorMaps[t.floorKey], roughness: 0.46, metalness: 0.04 }),
+    floorBath: getSharedStandardMaterial(`batch_bath_${t.bathKey}`, { map: floorMaps[t.bathKey], roughness: 0.40, metalness: 0.04 }),
     terrazzo: sharedTerrazzo,
-    woodTrim: new THREE.MeshStandardMaterial({ color: t.woodTone, roughness: 0.54, metalness: 0.03 }),
+    woodTrim: getSharedStandardMaterial(`batch_theme_${idx}_woodTrim`, { color: t.woodTone, roughness: 0.54, metalness: 0.03 }),
     plaster: sharedPlaster,
-    wallAccent: new THREE.MeshStandardMaterial({ color: t.wallAccent, roughness: 0.68, metalness: 0.04 }),
-    furnitureMain: new THREE.MeshStandardMaterial({ color: t.furnitureMain, roughness: 0.90, metalness: 0.01 }),
-    furnitureAccent: new THREE.MeshStandardMaterial({ color: t.furnitureAccent, roughness: 0.78, metalness: 0.02 }),
-    metalDark: new THREE.MeshStandardMaterial({ color: t.metalTone, roughness: 0.34, metalness: 0.80 }),
+    wallAccent: getSharedStandardMaterial(`batch_theme_${idx}_wallAccent`, { color: t.wallAccent, roughness: 0.68, metalness: 0.04 }),
+    furnitureMain: getSharedStandardMaterial(`batch_theme_${idx}_furnMain`, { color: t.furnitureMain, roughness: 0.90, metalness: 0.01 }),
+    furnitureAccent: getSharedStandardMaterial(`batch_theme_${idx}_furnAcc`, { color: t.furnitureAccent, roughness: 0.78, metalness: 0.02 }),
+    metalDark: getSharedStandardMaterial(`batch_theme_${idx}_metalDark`, { color: t.metalTone, roughness: 0.34, metalness: 0.80 }),
     brass: sharedBrass,
     marbleWhite: sharedMarble,
-    foliage: new THREE.MeshStandardMaterial({ color: t.foliageTone, roughness: 0.72, metalness: 0.02 }),
+    foliage: getSharedStandardMaterial(`batch_theme_${idx}_foliage`, { color: t.foliageTone, roughness: 0.72, metalness: 0.02 }),
     glowWarm: sharedGlow,
     glass: sharedGlass,
     signs: sharedSignsMat,
@@ -1020,6 +1085,7 @@ export function createBatchHousesRemodel(renderer, collider, surfaceIndex, culla
 
   const glassMeshes = [];
   const glassDoorPanes = [];
+  const dynamicPivots = [];
   const instances = [];
 
   for (let i = 0; i < BATCH_HOUSES.length; i++) {
@@ -1101,6 +1167,7 @@ export function createBatchHousesRemodel(renderer, collider, surfaceIndex, culla
       makeLeaf(pivotA, 1);
       if (ds.axis === 'z') pivotA.position.set(ds.s0 + 0.07, F, ds.fixedPos);
       else pivotA.position.set(ds.fixedPos, F, ds.s0 + 0.07);
+      dynamicPivots.push(pivotA);
 
       let pivotB = null;
       if (ds.isDouble) {
@@ -1108,6 +1175,7 @@ export function createBatchHousesRemodel(renderer, collider, surfaceIndex, culla
         makeLeaf(pivotB, -1);
         if (ds.axis === 'z') pivotB.position.set(ds.s1 - 0.07, F, ds.fixedPos);
         else pivotB.position.set(ds.fixedPos, F, ds.s1 - 0.07);
+        dynamicPivots.push(pivotB);
       }
 
       const baseRot = ds.axis === 'z' ? 0 : -Math.PI * 0.5;
@@ -1130,6 +1198,7 @@ export function createBatchHousesRemodel(renderer, collider, surfaceIndex, culla
         isOpen: true,
         pivotA,
         pivotB,
+        inst: null,
       });
     }
 
@@ -1138,56 +1207,87 @@ export function createBatchHousesRemodel(renderer, collider, surfaceIndex, culla
       cullableBuildings.push({ mesh: hGroup, cx: spec.cx, cz: spec.cz, radius: 22 });
     }
 
-    instances.push({
+    const inst = {
       spec,
       tpl,
       group: hGroup,
       cos: Math.cos(spec.ry),
       sin: Math.sin(spec.ry),
       doors,
-    });
+      hasClosedDoor: false,
+    };
+    for (let dIdx = 0; dIdx < doors.length; dIdx++) {
+      doors[dIdx].inst = inst;
+    }
+    instances.push(inst);
   }
 
-  // 2 pooled PointLights shared across all 27 houses (attaches dynamically to nearest visible house)
-  const lightA = new THREE.PointLight(0xffe5b8, 0, 15, 1.45);
-  const lightB = new THREE.PointLight(0xffe8c0, 0, 15, 1.45);
-  rootGroup.add(lightA, lightB);
+  freezeStaticSubtree(rootGroup, dynamicPivots);
 
+  const animatingDoors = new Set();
+  let closedDoorCount = 0;
   let nearestDoor = null;
-  let allowLights = true;
 
-  function update(dt, playerPos, footY, flyMode, nightFactor = 0) {
-    let bestDoor = null;
-    let bestD2 = 2.6 * 2.6;
-    let closestInst = null;
-    let closestDistSq = 28 * 28;
-
+  const refreshClosedState = () => {
+    let totalClosed = 0;
     for (let h = 0; h < instances.length; h++) {
       const inst = instances[h];
-      const sp = inst.spec;
-      const dxW = playerPos.x - sp.cx;
-      const dzW = playerPos.z - sp.cz;
-      const distSq = dxW * dxW + dzW * dzW;
-
-      if (inst.group.visible && distSq < closestDistSq) {
-        closestDistSq = distSq;
-        closestInst = inst;
-      }
-
-      // Check/animate doors when player is within 18m or a door is still mid-swing
-      const nearHouse = inst.group.visible && distSq <= 18 * 18;
-      const lx = dxW * inst.cos - dzW * inst.sin;
-      const lz = dxW * inst.sin + dzW * inst.cos;
-
+      let hasClosed = false;
       for (let i = 0; i < inst.doors.length; i++) {
-        const d = inst.doors[i];
+        if (!inst.doors[i].isOpen || inst.doors[i].angle <= 0.65) {
+          hasClosed = true;
+          totalClosed++;
+        }
+      }
+      inst.hasClosedDoor = hasClosed;
+    }
+    closedDoorCount = totalClosed;
+  };
+
+  function update(dt, playerPos, footY, flyMode, nightFactor = 0) {
+    if (animatingDoors.size > 0) {
+      let settled = false;
+      for (const d of animatingDoors) {
         const target = d.isOpen ? d.openAngle : 0;
         if (Math.abs(d.angle - target) > 0.002) {
           d.angle = THREE.MathUtils.damp(d.angle, target, 10, dt);
           d.pivotA.rotation.y = d.baseRot + d.angle;
           if (d.pivotB) d.pivotB.rotation.y = d.baseRot - d.angle;
+        } else {
+          d.angle = target;
+          d.pivotA.rotation.y = d.baseRot + target;
+          if (d.pivotB) d.pivotB.rotation.y = d.baseRot - target;
+          animatingDoors.delete(d);
+          settled = true;
         }
-        if (nearHouse && !flyMode && Math.abs(footY - sp.floorY) < 1.8) {
+      }
+      if (settled) refreshClosedState();
+    }
+
+    let bestDoor = null;
+    let bestD2 = 2.6 * 2.6;
+    let closestInst = null;
+    let closestDistSq = 28 * 28;
+    const canCheckPrompt = !flyMode;
+
+    for (let h = 0; h < instances.length; h++) {
+      const inst = instances[h];
+      if (!inst.group.visible) continue;
+      const sp = inst.spec;
+      const dxW = playerPos.x - sp.cx;
+      const dzW = playerPos.z - sp.cz;
+      const distSq = dxW * dxW + dzW * dzW;
+
+      if (distSq < closestDistSq) {
+        closestDistSq = distSq;
+        closestInst = inst;
+      }
+
+      if (canCheckPrompt && distSq <= 18 * 18 && Math.abs(footY - sp.floorY) < 1.8) {
+        const lx = dxW * inst.cos - dzW * inst.sin;
+        const lz = dxW * inst.sin + dzW * inst.cos;
+        for (let i = 0; i < inst.doors.length; i++) {
+          const d = inst.doors[i];
           const ddx = lx - d.midX;
           const ddz = lz - d.midZ;
           const d2 = ddx * ddx + ddz * ddz;
@@ -1200,11 +1300,7 @@ export function createBatchHousesRemodel(renderer, collider, surfaceIndex, culla
     }
     nearestDoor = bestDoor;
 
-    if (!allowLights || !closestInst) {
-      lightA.intensity = 0;
-      lightB.intensity = 0;
-      return;
-    }
+    if (!interiorLightRig || !closestInst) return;
 
     const dist = Math.sqrt(closestDistSq);
     const fade = THREE.MathUtils.clamp(1 - (dist - 16) / 12, 0, 1);
@@ -1212,24 +1308,30 @@ export function createBatchHousesRemodel(renderer, collider, surfaceIndex, culla
     const sp = closestInst.spec;
     const [ax, ay, az] = closestInst.tpl.lightA;
     const [bx, by, bz] = closestInst.tpl.lightB;
-    lightA.position.set(
-      sp.cx + ax * closestInst.cos + az * closestInst.sin,
-      sp.floorY + ay,
-      sp.cz - ax * closestInst.sin + az * closestInst.cos
-    );
-    lightB.position.set(
-      sp.cx + bx * closestInst.cos + bz * closestInst.sin,
-      sp.floorY + by,
-      sp.cz - bx * closestInst.sin + bz * closestInst.cos
-    );
-    lightA.intensity = boost * fade;
-    lightB.intensity = boost * 0.92 * fade;
+    interiorLightRig.submit(closestDistSq, {
+      ax: sp.cx + ax * closestInst.cos + az * closestInst.sin,
+      ay: sp.floorY + ay,
+      az: sp.cz - ax * closestInst.sin + az * closestInst.cos,
+      colorA: 0xffe5b8,
+      intensityA: boost * fade,
+      distA: 15,
+      decayA: 1.45,
+      hasB: true,
+      bx: sp.cx + bx * closestInst.cos + bz * closestInst.sin,
+      by: sp.floorY + by,
+      bz: sp.cz - bx * closestInst.sin + bz * closestInst.cos,
+      colorB: 0xffe8c0,
+      intensityB: boost * 0.92 * fade,
+      distB: 15,
+      decayB: 1.45,
+    });
   }
 
   function resolveCollisions(pos, footY, radius) {
+    if (closedDoorCount === 0) return;
     for (let h = 0; h < instances.length; h++) {
       const inst = instances[h];
-      if (!inst.group.visible) continue;
+      if (!inst.hasClosedDoor || !inst.group.visible) continue;
       const sp = inst.spec;
       if (footY < sp.floorY - 0.6 || footY > sp.floorY + C + 0.5) continue;
       const dxW = pos.x - sp.cx;
@@ -1277,6 +1379,8 @@ export function createBatchHousesRemodel(renderer, collider, surfaceIndex, culla
   function toggleNearestDoor() {
     if (!nearestDoor) return false;
     nearestDoor.isOpen = !nearestDoor.isOpen;
+    animatingDoors.add(nearestDoor);
+    refreshClosedState();
     return true;
   }
 
@@ -1302,14 +1406,6 @@ export function createBatchHousesRemodel(renderer, collider, surfaceIndex, culla
         for (let i = 0; i < glassDoorPanes.length; i++) glassDoorPanes[i].material = gm;
       }
     },
-    setAllowLights: (enabled) => {
-      allowLights = Boolean(enabled);
-      lightA.visible = allowLights;
-      lightB.visible = allowLights;
-      if (!allowLights) {
-        lightA.intensity = 0;
-        lightB.intensity = 0;
-      }
-    },
+    setAllowLights: () => {},
   };
 }

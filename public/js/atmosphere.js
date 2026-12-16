@@ -315,6 +315,9 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
     LIGHTING_PRESETS.day.hemiGround,
     LIGHTING_PRESETS.day.hemiIntensity
   );
+  hemiLight.matrixAutoUpdate = false;
+  hemiLight.updateMatrix();
+  hemiLight.matrixWorldAutoUpdate = false;
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(
@@ -322,7 +325,7 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
     LIGHTING_PRESETS.day.sunIntensity
   );
   sunLight.castShadow = true;
-  const shadowRes = isSoftwareGl ? 1536 : 2048;
+  const shadowRes = 1024;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.near = 20;
   sunLight.shadow.camera.far = 520;
@@ -340,6 +343,8 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
     LIGHTING_PRESETS.day.rimColor,
     LIGHTING_PRESETS.day.rimIntensity
   );
+  rimLight.matrixAutoUpdate = false;
+  rimLight.matrixWorldAutoUpdate = false;
   scene.add(rimLight);
 
   let currentNightFactor = 0;
@@ -442,6 +447,8 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
     skyUniforms.uSunDir.value.copy(sunDir);
     skyUniforms.uNightFactor.value = currentNightFactor;
     rimLight.position.set(-sunDir.x * 300, Math.max(40, sunDir.y * 120), -sunDir.z * 300);
+    rimLight.updateMatrix();
+    rimLight.updateMatrixWorld(true);
 
     refreshAppearance();
     shadowSmartDirty = true;
@@ -500,9 +507,21 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
 
   applyPreset('day');
 
+  let lastSkyX = NaN;
+  let lastSkyY = NaN;
+  let lastSkyZ = NaN;
+
   function updateAtmosphere(elapsed, playerPos) {
     skyUniforms.uTime.value = elapsed;
-    skyDome.position.copy(playerPos);
+    const dxSky = playerPos.x - lastSkyX;
+    const dySky = playerPos.y - lastSkyY;
+    const dzSky = playerPos.z - lastSkyZ;
+    if (!(dxSky * dxSky + dySky * dySky + dzSky * dzSky <= 0.01)) {
+      lastSkyX = playerPos.x;
+      lastSkyY = playerPos.y;
+      lastSkyZ = playerPos.z;
+      skyDome.position.copy(playerPos);
+    }
 
     // Snap shadow frustum center to grid to avoid shadow shimmer and redundant shadow re-renders
     const invStep = 1 / shadowSnapStep;

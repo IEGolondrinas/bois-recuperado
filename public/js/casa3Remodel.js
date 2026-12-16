@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  freezeStaticSubtree,
+  getSharedGlassMaterials,
+  getSharedStandardMaterial,
+} from './renderOpt.js';
 
 // Remodeled Casa #3 — "Loft Industrial #03" (House_1 in chunk [0,1] · Trailers / South of Casa #1):
 // Exterior shell: X in [-416.14, -407.64], Z in [-58.12, -39.62], Floor Y = 4.62, Ceiling Y = 8.12.
@@ -268,7 +273,7 @@ function createCasa3Atlas(maxAniso) {
   return tex;
 }
 
-export function createCasa3Remodel(renderer, collider, surfaceIndex, cullableBuildings) {
+export function createCasa3Remodel(renderer, collider, surfaceIndex, cullableBuildings, interiorLightRig = null) {
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const group = new THREE.Group();
   group.name = 'Casa #3 Remodelada (Loft Industrial)';
@@ -277,48 +282,30 @@ export function createCasa3Remodel(renderer, collider, surfaceIndex, cullableBui
   const concreteTex = createConcreteTileTexture(maxAniso);
   const brickTex = createBrickTexture(maxAniso);
   const atlasTex = createCasa3Atlas(maxAniso);
+  const { glass: sharedGlass, ecoGlass: sharedEcoGlass } = getSharedGlassMaterials();
 
   const materials = {
-    smokedOak: new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.54, metalness: 0.04 }),
-    concreteTile: new THREE.MeshStandardMaterial({ map: concreteTex, roughness: 0.44, metalness: 0.08 }),
-    brickWall: new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.86, metalness: 0.02 }),
-    rusticWood: new THREE.MeshStandardMaterial({ color: 0x7c5030, roughness: 0.58, metalness: 0.04 }),
-    plasterWarm: new THREE.MeshStandardMaterial({ color: 0xe6e0d5, roughness: 0.86, metalness: 0.02 }),
-    blackSteel: new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.36, metalness: 0.82 }),
-    brass: new THREE.MeshStandardMaterial({ color: 0xd9a14e, roughness: 0.24, metalness: 0.88 }),
-    steel: new THREE.MeshStandardMaterial({ color: 0xc5ced6, roughness: 0.22, metalness: 0.88 }),
-    stoneWhite: new THREE.MeshStandardMaterial({ color: 0xf2f0eb, roughness: 0.24, metalness: 0.05 }),
-    cognacLeather: new THREE.MeshStandardMaterial({ color: 0x9c5530, roughness: 0.62, metalness: 0.05 }),
-    charcoalFabric: new THREE.MeshStandardMaterial({ color: 0x2f353d, roughness: 0.90, metalness: 0.02 }),
-    linenBed: new THREE.MeshStandardMaterial({ color: 0xe8e2d8, roughness: 0.92, metalness: 0.01 }),
-    foliage: new THREE.MeshStandardMaterial({ color: 0x367d49, roughness: 0.72, metalness: 0.03 }),
-    glowWarm: new THREE.MeshStandardMaterial({
-      color: 0xfff0d0,
-      emissive: 0xffba64,
-      emissiveIntensity: 1.50,
+    smokedOak: getSharedStandardMaterial('casa3_smokedOak', { map: oakTex, roughness: 0.54, metalness: 0.04 }),
+    concreteTile: getSharedStandardMaterial('casa3_concreteTile', { map: concreteTex, roughness: 0.44, metalness: 0.08 }),
+    brickWall: getSharedStandardMaterial('casa3_brickWall', { map: brickTex, roughness: 0.86, metalness: 0.02 }),
+    rusticWood: getSharedStandardMaterial('casa3_rusticWood', { color: 0x7c5030, roughness: 0.58, metalness: 0.04 }),
+    plasterWarm: getSharedStandardMaterial('casa3_plasterWarm', { color: 0xe6e0d5, roughness: 0.86, metalness: 0.02 }),
+    blackSteel: getSharedStandardMaterial('casa3_blackSteel', { color: 0x1b1e24, roughness: 0.36, metalness: 0.82 }),
+    brass: getSharedStandardMaterial('casa3_brass', { color: 0xd9a14e, roughness: 0.24, metalness: 0.88 }),
+    steel: getSharedStandardMaterial('casa3_steel', { color: 0xc5ced6, roughness: 0.22, metalness: 0.88 }),
+    stoneWhite: getSharedStandardMaterial('casa3_stoneWhite', { color: 0xf2f0eb, roughness: 0.24, metalness: 0.05 }),
+    cognacLeather: getSharedStandardMaterial('casa3_cognacLeather', { color: 0x9c5530, roughness: 0.62, metalness: 0.05 }),
+    charcoalFabric: getSharedStandardMaterial('casa3_charcoalFabric', { color: 0x2f353d, roughness: 0.90, metalness: 0.02 }),
+    linenBed: getSharedStandardMaterial('casa3_linenBed', { color: 0xe8e2d8, roughness: 0.92, metalness: 0.01 }),
+    foliage: getSharedStandardMaterial('casa3_foliage', { color: 0x367d49, roughness: 0.72, metalness: 0.03 }),
+    glowWarm: getSharedStandardMaterial('shared_glowWarm', {
+      color: 0xfff3d8,
+      emissive: 0xffcc80,
+      emissiveIntensity: 1.45,
       roughness: 0.24,
     }),
-    glass: new THREE.MeshPhysicalMaterial({
-      color: 0xa6e1ff,
-      roughness: 0.04,
-      metalness: 0.10,
-      ior: 1.52,
-      reflectivity: 1.0,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      envMapIntensity: 2.0,
-      transparent: true,
-      opacity: 0.33,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-    ecoGlass: new THREE.MeshLambertMaterial({
-      color: 0x7cb8df,
-      transparent: true,
-      opacity: 0.30,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
+    glass: sharedGlass,
+    ecoGlass: sharedEcoGlass,
   };
 
   const B = {
@@ -671,67 +658,99 @@ export function createCasa3Remodel(renderer, collider, surfaceIndex, cullableBui
   addDoor('kitchen', 'Puerta Cocina (Casa #3)', 'x', -412.515, -48.37, -46.12, true, true);
   addDoor('bath', 'Puerta Baño (Casa #3)', 'x', -410.98, -51.60, -50.40, false, false);
 
-  // =========================================================================
-  // 8. PROXIMITY WARM LIGHTING (2 pooled PointLights)
-  // =========================================================================
-  const lightA = new THREE.PointLight(0xffdfb0, 0, 14, 1.45);
-  const lightB = new THREE.PointLight(0xffe4bc, 0, 14, 1.45);
-  group.add(lightA, lightB);
+  const dynPivots = [];
+  for (let i = 0; i < doors.length; i++) {
+    dynPivots.push(doors[i].pivotA);
+    if (doors[i].pivotB) dynPivots.push(doors[i].pivotB);
+  }
+  freezeStaticSubtree(group, dynPivots);
 
   let nearestDoor = null;
-  let allowLights = true;
+  let animatingDoors = 0;
+  let closedDoorCount = 0;
+  let currentFastGlass = false;
+
+  const recountClosed = () => {
+    let c = 0;
+    for (let i = 0; i < doors.length; i++) {
+      if (doors[i].angle <= 0.65 || !doors[i].isOpen) c++;
+    }
+    closedDoorCount = c;
+  };
 
   function update(dt, playerPos, footY, flyMode, nightFactor = 0) {
     if (!group.visible) {
       nearestDoor = null;
-      lightA.intensity = 0;
-      lightB.intensity = 0;
       return;
     }
 
-    let bestDoor = null;
-    let bestD2 = 2.6 * 2.6;
-    for (let i = 0; i < doors.length; i++) {
-      const d = doors[i];
-      const target = d.isOpen ? d.openAngle : 0;
-      if (Math.abs(d.angle - target) > 0.002) {
-        d.angle = THREE.MathUtils.damp(d.angle, target, 10, dt);
-        d.pivotA.rotation.y = d.baseRot + d.angle;
-        if (d.pivotB) d.pivotB.rotation.y = d.baseRot - d.angle;
+    if (animatingDoors > 0) {
+      let still = 0;
+      for (let i = 0; i < doors.length; i++) {
+        const d = doors[i];
+        const target = d.isOpen ? d.openAngle : 0;
+        if (Math.abs(d.angle - target) > 0.002) {
+          d.angle = THREE.MathUtils.damp(d.angle, target, 10, dt);
+          d.pivotA.rotation.y = d.baseRot + d.angle;
+          if (d.pivotB) d.pivotB.rotation.y = d.baseRot - d.angle;
+          still++;
+        } else if (d.angle !== target) {
+          d.angle = target;
+          d.pivotA.rotation.y = d.baseRot + target;
+          if (d.pivotB) d.pivotB.rotation.y = d.baseRot - target;
+        }
       }
-      const dx = playerPos.x - d.midX;
-      const dz = playerPos.z - d.midZ;
-      const d2 = dx * dx + dz * dz;
-      if (!flyMode && d2 <= bestD2 && Math.abs(footY - F) < 1.8) {
-        bestD2 = d2;
-        bestDoor = d;
+      animatingDoors = still;
+      recountClosed();
+    }
+
+    const dxC = playerPos.x + 411.9;
+    const dzC = playerPos.z + 48.8;
+    const distSq = dxC * dxC + dzC * dzC;
+
+    if (!flyMode && distSq <= 20 * 20 && Math.abs(footY - F) < 1.8) {
+      let bestDoor = null;
+      let bestD2 = 2.6 * 2.6;
+      for (let i = 0; i < doors.length; i++) {
+        const d = doors[i];
+        const dx = playerPos.x - d.midX;
+        const dz = playerPos.z - d.midZ;
+        const d2 = dx * dx + dz * dz;
+        if (d2 <= bestD2) {
+          bestD2 = d2;
+          bestDoor = d;
+        }
       }
-    }
-    nearestDoor = bestDoor;
-
-    if (!allowLights) {
-      lightA.intensity = 0;
-      lightB.intensity = 0;
-      return;
+      nearestDoor = bestDoor;
+    } else {
+      nearestDoor = null;
     }
 
-    const dist = Math.hypot(playerPos.x + 411.9, playerPos.z + 48.8);
-    if (dist > 28) {
-      lightA.intensity = 0;
-      lightB.intensity = 0;
-      return;
-    }
-
+    if (!interiorLightRig || distSq > 28 * 28) return;
+    const dist = Math.sqrt(distSq);
     const fade = THREE.MathUtils.clamp(1 - (dist - 16) / 12, 0, 1);
     const boost = THREE.MathUtils.lerp(1.25, 2.35, nightFactor);
-    lightA.position.set(-411.8, C - 0.55, -42.5);
-    lightB.position.set(-412.6, C - 0.55, -53.5);
-    lightA.intensity = boost * fade;
-    lightB.intensity = boost * 0.9 * fade;
+    interiorLightRig.submit(distSq, {
+      ax: -411.8,
+      ay: C - 0.55,
+      az: -42.5,
+      colorA: 0xffdfb0,
+      intensityA: boost * fade,
+      distA: 14,
+      decayA: 1.45,
+      hasB: true,
+      bx: -412.6,
+      by: C - 0.55,
+      bz: -53.5,
+      colorB: 0xffe4bc,
+      intensityB: boost * 0.9 * fade,
+      distB: 14,
+      decayB: 1.45,
+    });
   }
 
   function resolveCollisions(pos, footY, radius) {
-    if (!group.visible) return;
+    if (closedDoorCount === 0 || !group.visible) return;
     if (footY < F - 0.6 || footY > C + 0.5) return;
     for (let i = 0; i < doors.length; i++) {
       const d = doors[i];
@@ -763,6 +782,8 @@ export function createCasa3Remodel(renderer, collider, surfaceIndex, cullableBui
   function toggleNearestDoor() {
     if (!nearestDoor) return false;
     nearestDoor.isOpen = !nearestDoor.isOpen;
+    animatingDoors = doors.length;
+    recountClosed();
     return true;
   }
 
@@ -771,10 +792,11 @@ export function createCasa3Remodel(renderer, collider, surfaceIndex, cullableBui
     return `${nearestDoor.label} · [E] ${nearestDoor.isOpen ? 'Cerrar' : 'Abrir'}`;
   }
 
-  let currentFastGlass = false;
-
   return {
     group,
+    cx: -411.9,
+    cz: -48.8,
+    radius: 18,
     update,
     resolveCollisions,
     toggleNearestDoor,
@@ -794,14 +816,6 @@ export function createCasa3Remodel(renderer, collider, surfaceIndex, cullableBui
         }
       }
     },
-    setAllowLights: (enabled) => {
-      allowLights = Boolean(enabled);
-      lightA.visible = allowLights;
-      lightB.visible = allowLights;
-      if (!allowLights) {
-        lightA.intensity = 0;
-        lightB.intensity = 0;
-      }
-    },
+    setAllowLights: () => {},
   };
 }

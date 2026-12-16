@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freezeStaticSubtree } from './renderOpt.js';
 
 // Architectural elevator shafts verified against Skyscraper_0 (batches 82..85) in geometry.bin.
 // Every doorway opens cleanly into the skyscraper floor hallways with zero wall clipping.
@@ -357,7 +358,7 @@ function createMarqueeTexture(maxAniso) {
   return tex;
 }
 
-export function createElevators(renderer, cullableBuildings = null) {
+export function createElevators(renderer, cullableBuildings = null, interiorLightRig = null) {
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const group = new THREE.Group();
   group.name = 'Skyscraper Elevators';
@@ -414,9 +415,14 @@ export function createElevators(renderer, cullableBuildings = null) {
     metalness: 0.85,
   });
 
-  // Single reusable interior cab light (visibility only changed by quality preset, never per-frame)
-  const cabPointLight = new THREE.PointLight(0xffe7bd, 0, 10.5, 1.5);
-  group.add(cabPointLight);
+  // Only allocate dedicated cab light if shared interiorLightRig is not provided
+  const cabPointLight = interiorLightRig ? null : new THREE.PointLight(0xffe7bd, 0, 10.5, 1.5);
+  if (cabPointLight) group.add(cabPointLight);
+  const dynamicNodes = [];
+  let minElevX = Infinity;
+  let maxElevX = -Infinity;
+  let minElevZ = Infinity;
+  let maxElevZ = -Infinity;
 
   const wallT = 0.12;
   const cabH = 2.95;
@@ -665,6 +671,12 @@ export function createElevators(renderer, cullableBuildings = null) {
     cabGroup.add(doorA, doorB);
     tData.group.add(cabGroup);
 
+    minElevX = Math.min(minElevX, spec.x - hw - 1.5);
+    maxElevX = Math.max(maxElevX, spec.x + hw + 1.5);
+    minElevZ = Math.min(minElevZ, spec.z - hd - 1.5);
+    maxElevZ = Math.max(maxElevZ, spec.z + hd + 1.5);
+    dynamicNodes.push(cableMesh, cabGroup, doorA, doorB);
+
     const updateCable = (curY) => {
       const roofTop = curY + cabH + 0.15;
       const len = Math.max(0.1, shaftTopY - roofTop);
@@ -718,6 +730,8 @@ export function createElevators(renderer, cullableBuildings = null) {
     addStatic(finalizeBuilder(tData.marqueeB), marqueeMat, 'Marquees');
   }
 
+  freezeStaticSubtree(group, dynamicNodes);
+
   let activeElev = null; // Elevator player is currently inside
   let callElev = null;   // Elevator player is standing near in hallway
   let callFloorIdx = 0;
@@ -761,7 +775,7 @@ export function createElevators(renderer, cullableBuildings = null) {
     if (!group.visible) {
       activeElev = null;
       callElev = null;
-      cabPointLight.intensity = 0;
+      if (cabPointLight) cabPointLight.intensity = 0;
       return;
     }
 
@@ -908,16 +922,29 @@ export function createElevators(renderer, cullableBuildings = null) {
     activeElev = nextActive;
     callElev = nextCall;
 
-    if (allowLights && lightTarget) {
-      cabPointLight.position.set(lightTarget.x, lightTarget.y + 2.55, lightTarget.z);
-      cabPointLight.intensity = 1.65;
-    } else {
+    if (lightTarget) {
+      if (interiorLightRig) {
+        interiorLightRig.submit(lightDistSq, {
+          ax: lightTarget.x,
+          ay: lightTarget.y + 2.55,
+          az: lightTarget.z,
+          colorA: 0xffe7bd,
+          intensityA: 1.65,
+          distA: 10.5,
+          decayA: 1.5,
+          hasB: false,
+        });
+      } else if (cabPointLight && allowLights) {
+        cabPointLight.position.set(lightTarget.x, lightTarget.y + 2.55, lightTarget.z);
+        cabPointLight.intensity = 1.65;
+      }
+    } else if (cabPointLight) {
       cabPointLight.intensity = 0;
     }
   }
 
   function sampleSurfaceAt(x, z, footY, bestY) {
-    if (!group.visible) return bestY;
+    if (!group.visible || x < minElevX || x > maxElevX || z < minElevZ || z > maxElevZ) return bestY;
     for (let i = 0; i < elevators.length; i++) {
       const e = elevators[i];
       if (!e.towerGroup.visible) continue;
@@ -931,7 +958,7 @@ export function createElevators(renderer, cullableBuildings = null) {
   }
 
   function sampleCeilingAt(x, z, footY, minCeil) {
-    if (!group.visible) return minCeil;
+    if (!group.visible || x < minElevX || x > maxElevX || z < minElevZ || z > maxElevZ) return minCeil;
     for (let i = 0; i < elevators.length; i++) {
       const e = elevators[i];
       if (!e.towerGroup.visible) continue;
@@ -946,7 +973,7 @@ export function createElevators(renderer, cullableBuildings = null) {
   }
 
   function resolveCollisions(pos, footY, radius) {
-    if (!group.visible) return;
+    if (!group.visible || pos.x < minElevX || pos.x > maxElevX || pos.z < minElevZ || pos.z > maxElevZ) return;
     for (let i = 0; i < elevators.length; i++) {
       const e = elevators[i];
       if (!e.towerGroup.visible) continue;
@@ -1100,8 +1127,10 @@ export function createElevators(renderer, cullableBuildings = null) {
     getUiState,
     setAllowLights: (enabled) => {
       allowLights = Boolean(enabled);
-      cabPointLight.visible = allowLights;
-      if (!allowLights) cabPointLight.intensity = 0;
+      if (cabPointLight) {
+        cabPointLight.visible = allowLights;
+        if (!allowLights) cabPointLight.intensity = 0;
+      }
     },
   };
 }
