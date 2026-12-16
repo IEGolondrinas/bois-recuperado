@@ -131,7 +131,9 @@ export function createMinimap({
   splatRgbImage,
   splatRoadImage,
   pois = [],
+  elevators = [],
   onSelectPoi,
+  onSelectElevator,
   onSelectPoint,
   onInteract,
 }) {
@@ -161,6 +163,8 @@ export function createMinimap({
   let zoomIdx = 1; // 360m default view radius
   let rotateWithPlayer = false; // false = Norte arriba, true = Radar rotatorio
   let hoveredPoiIdx = -1;
+  let hoveredElevIdx = -1;
+  let activePoiIdx = 0;
   let hoverCoord = null; // { x, z }
 
   let lastPlayerX = 0;
@@ -170,6 +174,7 @@ export function createMinimap({
   let needsRedraw = true;
 
   const poiScreenCoords = pois.map(() => ({ sx: 0, sy: 0, clamped: false, dist: 0 }));
+  const elevScreenCoords = elevators.map(() => ({ sx: 0, sy: 0, visible: false, dist: 0 }));
 
   function getScale() {
     return radius / ZOOM_LEVELS[zoomIdx];
@@ -191,6 +196,7 @@ export function createMinimap({
 
   function canvasToWorld(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
     const rx = ((clientX - rect.left) / rect.width) * cssSize - center;
     const ry = ((clientY - rect.top) / rect.height) * cssSize - center;
     if (rx * rx + ry * ry > radius * radius) return null;
@@ -223,7 +229,12 @@ export function createMinimap({
 
   function updateTooltip() {
     if (!tooltipEl) return;
-    if (hoveredPoiIdx >= 0 && pois[hoveredPoiIdx]) {
+    if (hoveredElevIdx >= 0 && elevators[hoveredElevIdx]) {
+      const bank = elevators[hoveredElevIdx];
+      const dist = Math.round(elevScreenCoords[hoveredElevIdx].dist);
+      tooltipEl.textContent = `${bank.label} · ${dist} m`;
+      tooltipEl.classList.add('visible');
+    } else if (hoveredPoiIdx >= 0 && pois[hoveredPoiIdx]) {
       const poi = pois[hoveredPoiIdx];
       const dist = Math.round(poiScreenCoords[hoveredPoiIdx].dist);
       tooltipEl.textContent = `${poi.label} · ${dist} m`;
@@ -307,13 +318,14 @@ export function createMinimap({
       poiScreenCoords[i].dist = dist;
 
       const isHover = i === hoveredPoiIdx;
+      const isSelected = i === activePoiIdx;
       const isCity = i === 0;
 
-      // Outer halo on hovered or Big City
-      if (isHover) {
-        ctx.fillStyle = 'rgba(110, 214, 255, 0.34)';
+      // Outer halo on hovered or active POI
+      if (isHover || isSelected) {
+        ctx.fillStyle = isHover ? 'rgba(110, 214, 255, 0.34)' : 'rgba(255, 209, 102, 0.24)';
         ctx.beginPath();
-        ctx.arc(sx, sy, 7.5, 0, Math.PI * 2);
+        ctx.arc(sx, sy, isHover ? 7.5 : 6.2, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -345,6 +357,39 @@ export function createMinimap({
         ctx.fillStyle = isHover ? '#ffffff' : 'rgba(232, 244, 255, 0.92)';
         ctx.fillText(shortName, lx, sy);
       }
+    }
+
+    // Draw Skyscraper Elevator bank icons inside radar circle
+    for (let i = 0; i < elevators.length; i++) {
+      const bank = elevators[i];
+      const dist = Math.hypot(bank.x - px, bank.z - pz);
+      const off = worldToMapOffset(bank.x, bank.z, px, pz, yaw, scale);
+      const rLen = Math.hypot(off.mx, off.my);
+      const visible = rLen <= edgeR;
+      const sx = center + off.mx;
+      const sy = center + off.my;
+      elevScreenCoords[i].sx = sx;
+      elevScreenCoords[i].sy = sy;
+      elevScreenCoords[i].visible = visible;
+      elevScreenCoords[i].dist = dist;
+      if (!visible) continue;
+
+      const isHover = i === hoveredElevIdx;
+      const boxR = isHover ? 4.8 : 3.8;
+      ctx.fillStyle = isHover ? '#8cf7cf' : '#38d9a9';
+      ctx.strokeStyle = '#071422';
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(sx - boxR, sy - boxR, boxR * 2, boxR * 2);
+      ctx.strokeRect(sx - boxR, sy - boxR, boxR * 2, boxR * 2);
+
+      // Tiny inner up/down arrow mark
+      ctx.fillStyle = '#062018';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 2.3);
+      ctx.lineTo(sx + 2.1, sy + 1.6);
+      ctx.lineTo(sx - 2.1, sy + 1.6);
+      ctx.closePath();
+      ctx.fill();
     }
 
     // North compass marker on rim
@@ -402,8 +447,30 @@ export function createMinimap({
     ctx.restore();
   }
 
+  function findElevAtCanvasPos(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return -1;
+    const mx = ((clientX - rect.left) / rect.width) * cssSize;
+    const my = ((clientY - rect.top) / rect.height) * cssSize;
+    let bestIdx = -1;
+    let bestD2 = 10 * 10;
+    for (let i = 0; i < elevScreenCoords.length; i++) {
+      const p = elevScreenCoords[i];
+      if (!p.visible) continue;
+      const dx = mx - p.sx;
+      const dy = my - p.sy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= bestD2) {
+        bestD2 = d2;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
   function findPoiAtCanvasPos(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return -1;
     const mx = ((clientX - rect.left) / rect.width) * cssSize;
     const my = ((clientY - rect.top) / rect.height) * cssSize;
     let bestIdx = -1;
@@ -423,12 +490,20 @@ export function createMinimap({
 
   canvas.addEventListener('mousemove', (e) => {
     onInteract?.();
-    const hitPoi = findPoiAtCanvasPos(e.clientX, e.clientY);
-    if (hitPoi >= 0) {
+    const hitElev = findElevAtCanvasPos(e.clientX, e.clientY);
+    const hitPoi = hitElev >= 0 ? -1 : findPoiAtCanvasPos(e.clientX, e.clientY);
+    if (hitElev >= 0) {
+      hoveredElevIdx = hitElev;
+      hoveredPoiIdx = -1;
+      hoverCoord = null;
+      canvas.style.cursor = 'pointer';
+    } else if (hitPoi >= 0) {
+      hoveredElevIdx = -1;
       hoveredPoiIdx = hitPoi;
       hoverCoord = null;
       canvas.style.cursor = 'pointer';
     } else {
+      hoveredElevIdx = -1;
       hoveredPoiIdx = -1;
       hoverCoord = canvasToWorld(e.clientX, e.clientY);
       canvas.style.cursor = hoverCoord ? 'crosshair' : 'default';
@@ -438,6 +513,7 @@ export function createMinimap({
   });
 
   canvas.addEventListener('mouseleave', () => {
+    hoveredElevIdx = -1;
     hoveredPoiIdx = -1;
     hoverCoord = null;
     updateTooltip();
@@ -447,6 +523,12 @@ export function createMinimap({
   canvas.addEventListener('click', (e) => {
     e.stopPropagation();
     onInteract?.();
+    const hitElev = findElevAtCanvasPos(e.clientX, e.clientY);
+    if (hitElev >= 0 && elevators[hitElev]) {
+      onSelectElevator?.(elevators[hitElev], hitElev);
+      needsRedraw = true;
+      return;
+    }
     const hitPoi = findPoiAtCanvasPos(e.clientX, e.clientY);
     if (hitPoi >= 0 && pois[hitPoi]) {
       onSelectPoi?.(pois[hitPoi], hitPoi);
@@ -509,7 +591,11 @@ export function createMinimap({
       needsRedraw = false;
       lastDrawAt = now;
       draw(playerPos, yaw);
-      if (hoveredPoiIdx >= 0) updateTooltip();
+      if (hoveredPoiIdx >= 0 || hoveredElevIdx >= 0) updateTooltip();
+    },
+    setActivePoi: (idx) => {
+      activePoiIdx = idx;
+      needsRedraw = true;
     },
     forceRedraw: () => {
       needsRedraw = true;

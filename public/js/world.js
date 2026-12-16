@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createElevators } from './elevators.js?v=win2';
+import { createSkyscraperWindows } from './skyscraperWindows.js?v=win2';
 
 const PALETTE_TEXTURE_SET = new Set([
   'textures/House_0.png',
@@ -70,7 +72,7 @@ function heightMapToNormalTexture(hMap, size, strength, maxAniso, repeatX = 1, r
 // 512x512 seamless triplanar detail atlas:
 // R = stucco/plaster grain, G = asphalt/concrete aggregate, B = roof shingle / brick courses
 function createTriplanarDetailTexture(maxAniso) {
-  const size = 512;
+  const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -193,7 +195,7 @@ function createChainLinkTextures(maxAniso) {
 }
 
 function createCorrugatedContainerMaps(baseRgb, ribRgb, maxAniso, seedOffset) {
-  const size = 512;
+  const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -272,7 +274,7 @@ function createGalvanizedSteelMaps(maxAniso) {
 }
 
 function createWoodGrainMaps(baseHex, grainHex, maxAniso, seedOffset = 1) {
-  const size = 512;
+  const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -283,20 +285,20 @@ function createWoodGrainMaps(baseHex, grainHex, maxAniso, seedOffset = 1) {
 
   // Fine organic timber grain fibers & subtle knots
   ctx.fillStyle = grainHex;
-  for (let i = 0; i < 950; i++) {
+  for (let i = 0; i < 420; i++) {
     const x = rand() * size;
-    const w = 1 + rand() * 3.8;
+    const w = 0.8 + rand() * 2.4;
     ctx.globalAlpha = 0.14 + rand() * 0.34;
     ctx.fillRect(x, 0, w, size);
   }
   ctx.globalAlpha = 0.28;
-  for (let k = 0; k < 28; k++) {
+  ctx.strokeStyle = grainHex;
+  ctx.lineWidth = 1.3;
+  for (let k = 0; k < 14; k++) {
     const kx = rand() * size;
     const ky = rand() * size;
-    const rx = 3 + rand() * 5;
-    const ry = 10 + rand() * 18;
-    ctx.strokeStyle = grainHex;
-    ctx.lineWidth = 1.6;
+    const rx = 2 + rand() * 3.5;
+    const ry = 6 + rand() * 11;
     ctx.beginPath();
     ctx.ellipse(kx, ky, rx, ry, 0, 0, Math.PI * 2);
     ctx.stroke();
@@ -325,7 +327,7 @@ function createWoodGrainMaps(baseHex, grainHex, maxAniso, seedOffset = 1) {
 }
 
 function createPineNeedleMaps(maxAniso) {
-  const size = 512;
+  const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -337,31 +339,38 @@ function createPineNeedleMaps(maxAniso) {
   ctx.fillRect(0, 0, size, size);
 
   // Dark inner branch shadow clusters
-  for (let i = 0; i < 650; i++) {
+  ctx.fillStyle = 'rgba(32, 50, 28, 0.28)';
+  ctx.beginPath();
+  for (let i = 0; i < 240; i++) {
     const cx = rand() * size;
     const cy = rand() * size;
-    const rad = 6 + rand() * 14;
-    ctx.fillStyle = 'rgba(32, 50, 28, 0.28)';
-    ctx.beginPath();
+    const rad = 3.5 + rand() * 7.5;
+    ctx.moveTo(cx + rad, cy);
     ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-    ctx.fill();
   }
+  ctx.fill();
 
-  // Layered conifer needle clusters
-  for (let i = 0; i < 5600; i++) {
-    const cx = rand() * size;
-    const cy = rand() * size;
-    const len = 6 + rand() * 15;
-    const ang = -Math.PI * 0.5 + (rand() - 0.5) * 1.8;
-    const bright = rand();
-    const r = Math.floor(82 + bright * 126);
-    const g = Math.floor(124 + bright * 116);
-    const b = Math.floor(62 + bright * 88);
-    ctx.strokeStyle = `rgba(${r},${g},${b},0.72)`;
-    ctx.lineWidth = 1.4 + rand() * 1.5;
+  // Batched layered conifer needle clusters across 6 shade buckets
+  const buckets = [
+    'rgba(88,132,68,0.74)',
+    'rgba(108,154,84,0.74)',
+    'rgba(130,174,100,0.72)',
+    'rgba(154,196,118,0.72)',
+    'rgba(176,214,132,0.70)',
+    'rgba(196,228,144,0.68)',
+  ];
+  ctx.lineWidth = 1.4;
+  for (let b = 0; b < buckets.length; b++) {
+    ctx.strokeStyle = buckets[b];
     ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+    for (let i = 0; i < 360; i++) {
+      const cx = rand() * size;
+      const cy = rand() * size;
+      const len = 3.5 + rand() * 8.0;
+      const ang = -Math.PI * 0.5 + (rand() - 0.5) * 1.8;
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+    }
     ctx.stroke();
   }
 
@@ -483,7 +492,7 @@ function applyWorldTriplanarDetail(mat, detailTex, activeUniform, opts = {}) {
         varying vec3 vTriNormal;
 
         vec3 sampleTri(vec3 wp, vec3 wn, float scale) {
-          vec3 blend = abs(wn);
+          vec3 blend = abs(normalize(wn));
           blend = pow(blend, vec3(3.0));
           blend /= (blend.x + blend.y + blend.z + 0.0001);
           vec3 cx = texture2D(uTriDetail, wp.zy * scale).rgb;
@@ -755,7 +764,7 @@ class SpatialSurfaceIndex {
       const nz = ux * vy - uy * vx;
       const lenSq = nx * nx + ny * ny + nz * nz;
       if (lenSq < 1e-6) continue;
-      if (ny <= 0 || ny * ny < 0.18 * lenSq) continue;
+      if (ny <= 0 || ny * ny < 0.115 * lenSq) continue;
 
       const triIdx = this.tris.length;
       this.tris.push(x0, y0, z0, x1, y1, z1, x2, y2, z2);
@@ -779,7 +788,7 @@ class SpatialSurfaceIndex {
     }
   }
 
-  sampleSurfaceAt(x, z, footY, terrainGroundY) {
+  sampleSurfaceAt(x, z, footY, terrainGroundY, maxStep = 0.62) {
     let bestY = terrainGroundY;
     const cx = Math.floor(x / this.cellSize);
     const cz = Math.floor(z / this.cellSize);
@@ -787,7 +796,7 @@ class SpatialSurfaceIndex {
     if (!list) return bestY;
 
     const tris = this.tris;
-    const maxStepY = footY + 0.72;
+    const maxStepY = footY + maxStep;
 
     for (let k = 0; k < list.length; k++) {
       const o = list[k];
@@ -1025,9 +1034,9 @@ class SpatialCollider {
 
   resolveHorizontal(pos, footY, radius, checkStructures = true, checkTrees = true) {
     const cs = this.cellSize;
-    const yMin = footY + 0.42;
+    const yMin = footY + 0.48;
     const yMax = footY + 1.66;
-    const yLow = footY + 0.54;
+    const yLow = footY + 0.86;
     const yHigh = footY + 1.38;
     const rSq = radius * radius;
     const data = this.data;
@@ -1548,10 +1557,15 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     return mat;
   }
 
+  const fetchBin = (url) =>
+    fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`${url} HTTP ${r.status}`);
+      return r.arrayBuffer();
+    });
   const [geomBuf, treesBuf, trunkBuf] = await Promise.all([
-    fetch('/map/geometry.bin').then((r) => r.arrayBuffer()),
-    fetch('/map/trees.bin').then((r) => r.arrayBuffer()),
-    fetch('/map/tree_trunk.bin').then((r) => r.arrayBuffer()),
+    fetchBin('/map/geometry.bin'),
+    fetchBin('/map/trees.bin'),
+    fetchBin('/map/tree_trunk.bin'),
   ]);
 
   const materialEntries = Object.entries(manifest.materials);
@@ -1563,10 +1577,9 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
       builtMaterials.set(matId, built);
       worldMaterialRecords.push({
         mat: built,
-        map: built.map || null,
-        normalMap: built.normalMap || null,
-        roughnessMap: built.roughnessMap || null,
-        bumpMap: built.bumpMap || null,
+        normalScaleX: built.normalScale ? built.normalScale.x : 0,
+        normalScaleY: built.normalScale ? built.normalScale.y : 0,
+        bumpScale: built.bumpScale || 0,
         envMapIntensity: built.envMapIntensity ?? 1.0,
       });
     })
@@ -1577,8 +1590,11 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
   const surfaceIndex = new SpatialSurfaceIndex(8);
   const collider = new SpatialCollider(6);
   const streetlamps = [];
+  const grayRungPts = [];
+  const ladders = [];
   const cullableProps = [];
   const cullableBuildings = [];
+  const skyscraperBatches = [];
 
   for (const b of manifest.batches) {
     const pos = new Float32Array(geomBuf, b.posOffset, b.vertices * 3);
@@ -1603,6 +1619,35 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
         collider.addCylinder(s.bx, s.by, s.bz, 0.22, s.by + 4.8, 0);
       }
       if (idx.length === 0) continue;
+
+      // Collect horizontal rung triangles in remaining Gray geometry for vertical ladder detection
+      for (let i = 0; i < idx.length; i += 3) {
+        const i0 = idx[i] * 3;
+        const i1 = idx[i + 1] * 3;
+        const i2 = idx[i + 2] * 3;
+        const x0 = pos[i0], y0 = pos[i0 + 1], z0 = pos[i0 + 2];
+        const x1 = pos[i1], y1 = pos[i1 + 1], z1 = pos[i1 + 2];
+        const x2 = pos[i2], y2 = pos[i2 + 1], z2 = pos[i2 + 2];
+
+        const ux = x1 - x0, uy = y1 - y0, uz = z1 - z0;
+        const vx = x2 - x0, vy = y2 - y0, vz = z2 - z0;
+        const nx = uy * vz - uz * vy;
+        const ny = uz * vx - ux * vz;
+        const nz = ux * vy - uy * vx;
+        const lenSq = nx * nx + ny * ny + nz * nz;
+        if (lenSq < 1e-6 || ny * ny < 0.6 * lenSq) continue;
+
+        const dx = Math.max(x0, x1, x2) - Math.min(x0, x1, x2);
+        const dy = Math.max(y0, y1, y2) - Math.min(y0, y1, y2);
+        const dz = Math.max(z0, z1, z2) - Math.min(z0, z1, z2);
+        if (dx <= 1.8 && dz <= 1.8 && dy <= 0.4) {
+          grayRungPts.push(
+            (x0 + x1 + x2) / 3,
+            (y0 + y1 + y2) / 3,
+            (z0 + z1 + z2) / 3
+          );
+        }
+      }
     }
 
     const geo = new THREE.BufferGeometry();
@@ -1652,7 +1697,112 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
       surfaceIndex.addBatchGeometry(pos, idx);
     }
     collider.addBatchGeometry(pos, idx);
+    if (b.matName === 'Skyscraper_0') {
+      skyscraperBatches.push({ pos, nrm, idx, bounds: b.bounds });
+    }
   }
+
+  // Cluster detected Gray rungs into vertical climbable ladders and locate top platform exits
+  if (grayRungPts.length > 0) {
+    const clusters = [];
+    const maxDistSq = 1.35 * 1.35;
+    for (let i = 0; i < grayRungPts.length; i += 3) {
+      const px = grayRungPts[i];
+      const py = grayRungPts[i + 1];
+      const pz = grayRungPts[i + 2];
+      let matched = null;
+      for (let c = 0; c < clusters.length; c++) {
+        const cl = clusters[c];
+        const dx = px - cl.x;
+        const dz = pz - cl.z;
+        if (dx * dx + dz * dz <= maxDistSq) {
+          matched = cl;
+          break;
+        }
+      }
+      if (!matched) {
+        clusters.push({
+          sumX: px,
+          sumZ: pz,
+          count: 1,
+          x: px,
+          z: pz,
+          minY: py,
+          maxY: py,
+          ys: [py],
+        });
+      } else {
+        matched.sumX += px;
+        matched.sumZ += pz;
+        matched.count += 1;
+        matched.x = matched.sumX / matched.count;
+        matched.z = matched.sumZ / matched.count;
+        if (py < matched.minY) matched.minY = py;
+        if (py > matched.maxY) matched.maxY = py;
+        matched.ys.push(py);
+      }
+    }
+
+    for (let c = 0; c < clusters.length; c++) {
+      const cl = clusters[c];
+      cl.ys.sort((a, b) => a - b);
+      let uniqueRungs = 1;
+      let lastY = cl.ys[0];
+      for (let k = 1; k < cl.ys.length; k++) {
+        if (cl.ys[k] - lastY > 0.15) {
+          uniqueRungs++;
+          lastY = cl.ys[k];
+        }
+      }
+      if (uniqueRungs < 6 || cl.maxY - cl.minY < 3.0) continue;
+
+      let bestExitX = cl.x;
+      let bestExitZ = cl.z - 2.0;
+      let bestExitY = cl.maxY;
+      let bestScore = -Infinity;
+
+      const radii = [1.85, 2.55];
+      for (let ri = 0; ri < radii.length; ri++) {
+        const r = radii[ri];
+        for (let ai = 0; ai < 16; ai++) {
+          const ang = (ai / 16) * Math.PI * 2;
+          const tx = cl.x + Math.cos(ang) * r;
+          const tz = cl.z + Math.sin(ang) * r;
+          const g = groundAt(tx, tz);
+          const sy = surfaceIndex.sampleSurfaceAt(tx, tz, cl.maxY + 1.2, g, 1.5);
+          if (sy >= cl.maxY - 2.2 && sy <= cl.maxY + 1.2) {
+            const score = sy - ri * 0.25;
+            if (score > bestScore) {
+              bestScore = score;
+              bestExitX = tx;
+              bestExitZ = tz;
+              bestExitY = sy;
+            }
+          }
+        }
+      }
+
+      ladders.push({
+        x: cl.x,
+        z: cl.z,
+        minY: cl.minY,
+        maxY: cl.maxY,
+        exitX: bestExitX,
+        exitZ: bestExitZ,
+        exitY: bestExitY,
+      });
+    }
+  }
+
+  const elevatorsApi = createElevators(renderer);
+  structuresGroup.add(elevatorsApi.group);
+
+  const skyscraperWindowsApi = createSkyscraperWindows(
+    skyscraperBatches,
+    collider,
+    cullableBuildings
+  );
+  structuresGroup.add(skyscraperWindowsApi.group);
 
   // Build 6,982 instanced pine trees with bark & pine needle PBR maps
   const treeCount = manifest.treesTotal;
@@ -1713,18 +1863,16 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
   worldMaterialRecords.push(
     {
       mat: trunkMat,
-      map: trunkMat.map,
-      normalMap: trunkMat.normalMap,
-      roughnessMap: null,
-      bumpMap: null,
+      normalScaleX: trunkMat.normalScale.x,
+      normalScaleY: trunkMat.normalScale.y,
+      bumpScale: 0,
       envMapIntensity: trunkMat.envMapIntensity ?? 1.0,
     },
     {
       mat: canopyMat,
-      map: canopyMat.map,
-      normalMap: canopyMat.normalMap,
-      roughnessMap: null,
-      bumpMap: null,
+      normalScaleX: canopyMat.normalScale.x,
+      normalScaleY: canopyMat.normalScale.y,
+      bumpScale: 0,
       envMapIntensity: canopyMat.envMapIntensity ?? 1.0,
     }
   );
@@ -2280,6 +2428,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
       ffUniforms.uNightFactor.value = nightFactor;
       ffUniforms.uPixelRatio.value = renderer.getPixelRatio();
     }
+    skyscraperWindowsApi.update(nightFactor);
   }
 
   function setTreeShadows(enabled) {
@@ -2317,29 +2466,24 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
       }
     }
 
-    const usePbrMaps = preset.pbrMaps !== false;
+    const usePbrMaps = preset.pbrMaps !== false && !isPotato;
     if (usePbrMaps !== currentPbrMaps || isPotato !== currentPotatoMode) {
       currentPbrMaps = usePbrMaps;
       currentPotatoMode = isPotato;
-      trunkMat.color.setHex(isPotato ? 0x5c3e26 : 0xffffff);
+      trunkMat.color.setHex(isPotato ? 0x8d6e52 : 0xffffff);
       for (let i = 0; i < worldMaterialRecords.length; i++) {
         const rec = worldMaterialRecords[i];
         const m = rec.mat;
-        m.normalMap = usePbrMaps ? rec.normalMap : null;
-        m.roughnessMap = usePbrMaps ? rec.roughnessMap : null;
-        m.bumpMap = usePbrMaps ? rec.bumpMap : null;
+        if (m.normalScale) {
+          m.normalScale.set(
+            usePbrMaps ? rec.normalScaleX : 0,
+            usePbrMaps ? rec.normalScaleY : 0
+          );
+        }
+        m.bumpScale = usePbrMaps ? rec.bumpScale : 0;
         m.envMapIntensity = usePbrMaps ? rec.envMapIntensity : 0.0;
-        const stripAlbedo =
-          isPotato &&
-          (m === canopyMat ||
-            m === trunkMat ||
-            m.name === 'Tree' ||
-            m.name === 'FenceWood' ||
-            m.name === 'Props_Props_01' ||
-            m.name === 'SPW_Urban_Road');
-        m.map = stripAlbedo ? null : rec.map;
-        m.needsUpdate = true;
       }
+      skyscraperWindowsApi.setQuality(isPotato);
     }
 
     grassDensity = preset.grassDensity ?? 0;
@@ -2353,16 +2497,71 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     firefliesPoints.visible = firefliesEnabled;
   }
 
+  function sampleSurfaceAt(x, z, footY, maxStep = 0.62) {
+    const g = groundAt(x, z);
+    if (!structuresGroup.visible) return g;
+    const s = surfaceIndex.sampleSurfaceAt(x, z, footY, g, maxStep);
+    return elevatorsApi.sampleSurfaceAt(x, z, footY, s);
+  }
+
+  function sampleFootSurfaceAt(x, z, footY, maxStep = 0.62, dirX = 0, dirZ = 0) {
+    if (!structuresGroup.visible) return groundAt(x, z);
+    let best = sampleSurfaceAt(x, z, footY, maxStep);
+    const r = 0.2;
+    let s = sampleSurfaceAt(x + r, z, footY, maxStep);
+    if (s > best) best = s;
+    s = sampleSurfaceAt(x - r, z, footY, maxStep);
+    if (s > best) best = s;
+    s = sampleSurfaceAt(x, z + r, footY, maxStep);
+    if (s > best) best = s;
+    s = sampleSurfaceAt(x, z - r, footY, maxStep);
+    if (s > best) best = s;
+    if (dirX !== 0 || dirZ !== 0) {
+      s = sampleSurfaceAt(x + dirX * 0.22, z + dirZ * 0.22, footY, maxStep);
+      if (s > best) best = s;
+    }
+    return best;
+  }
+
+  function findNearbyLadder(pos, footY) {
+    if (!structuresGroup.visible || ladders.length === 0) return null;
+    let best = null;
+    let bestD2 = 1.35 * 1.35;
+    for (let i = 0; i < ladders.length; i++) {
+      const lad = ladders[i];
+      if (footY < lad.minY - 1.2 || footY > lad.maxY + 0.75) continue;
+      const dx = pos.x - lad.x;
+      const dz = pos.z - lad.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 <= bestD2) {
+        bestD2 = d2;
+        best = lad;
+      }
+    }
+    return best;
+  }
+
   return {
     structuresGroup,
     treesGroup,
     ambientGroup,
     streetlamps,
-    sampleSurfaceAt: (x, z, footY) => surfaceIndex.sampleSurfaceAt(x, z, footY, groundAt(x, z)),
-    resolveCollisions: (pos, footY, radius = 0.38) =>
-      collider.resolveHorizontal(pos, footY, radius, structuresGroup.visible, treesGroup.visible),
-    sampleCeilingAt: (x, z, footY) =>
-      structuresGroup.visible ? collider.sampleCeilingAt(x, z, footY) : Infinity,
+    ladders,
+    elevators: elevatorsApi,
+    sampleSurfaceAt,
+    sampleFootSurfaceAt,
+    findNearbyLadder,
+    resolveCollisions: (pos, footY, radius = 0.38) => {
+      collider.resolveHorizontal(pos, footY, radius, structuresGroup.visible, treesGroup.visible);
+      if (structuresGroup.visible) {
+        elevatorsApi.resolveCollisions(pos, footY, radius);
+      }
+    },
+    sampleCeilingAt: (x, z, footY) => {
+      if (!structuresGroup.visible) return Infinity;
+      const c = collider.sampleCeilingAt(x, z, footY);
+      return elevatorsApi.sampleCeilingAt(x, z, footY, c);
+    },
     updateTrees: (elapsed) => {
       if (treeWindEnabled) treeWindTime.value = elapsed;
     },

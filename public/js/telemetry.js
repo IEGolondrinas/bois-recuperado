@@ -289,9 +289,11 @@ export function createTelemetrySystem({
     }
 
     const now = performance.now();
-    const capTargetMs = fpsCap > 0 ? 1000 / fpsCap : 16.67;
-    const stutterThreshold = Math.max(32, capTargetMs * 1.48);
-    const severeThreshold = Math.max(55, capTargetMs * 2.1);
+    const rawTargetMs = fpsCap > 0 ? 1000 / fpsCap : 16.67;
+    const capTargetMs =
+      fpsCap > 30 && fpsCap < 58 ? Math.max(33.34, rawTargetMs) : rawTargetMs;
+    const stutterThreshold = Math.max(34, capTargetMs * 1.48);
+    const severeThreshold = Math.max(58, capTargetMs * 2.1);
 
     let sum = 0;
     let cpuSum = 0;

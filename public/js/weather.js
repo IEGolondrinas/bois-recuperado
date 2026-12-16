@@ -45,7 +45,7 @@ function createRainStreakGeometry() {
   return geo;
 }
 
-export function createWeatherSystem(scene, renderer, groundAt = null, waterLevel = 2.0) {
+export function createWeatherSystem(scene, renderer, groundAt = null, waterLevel = 2.0, sampleSurfaceAt = null) {
   const weatherGroup = new THREE.Group();
   weatherGroup.name = 'BoisCounty Weather';
   scene.add(weatherGroup);
@@ -385,8 +385,11 @@ export function createWeatherSystem(scene, renderer, groundAt = null, waterLevel
             const wx = playerPos.x + Math.cos(angle) * r;
             const wz = playerPos.z + Math.sin(angle) * r;
             const gy = groundAt ? groundAt(wx, wz) : waterLevel;
+            const sy = sampleSurfaceAt && playerPos.y > gy + 2.2
+              ? sampleSurfaceAt(wx, wz, playerPos.y - 1.0)
+              : gy;
             splashPos[i * 3] = wx;
-            splashPos[i * 3 + 1] = Math.max(waterLevel + 0.03, gy + 0.04);
+            splashPos[i * 3 + 1] = Math.max(waterLevel + 0.03, sy + 0.04);
             splashPos[i * 3 + 2] = wz;
             dirty = true;
           }

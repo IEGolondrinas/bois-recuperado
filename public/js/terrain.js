@@ -47,7 +47,7 @@ function periodicFbm(nx, ny, basePeriod, octaves, seed) {
 }
 
 function createTerrainDetailTextures(maxAnisotropy) {
-  const size = 1024;
+  const size = 512;
   const colorCanvas = document.createElement('canvas');
   colorCanvas.width = size;
   colorCanvas.height = size;
@@ -98,25 +98,31 @@ function createTerrainDetailTextures(maxAnisotropy) {
   cCtx.putImageData(cImg, 0, 0);
   bCtx.putImageData(bImg, 0, 0);
 
-  // Organic grass blade streaks, clover specks, and small pebbles
-  for (let k = 0; k < 18000; k++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const bright = rand() > 0.45;
-    const ang = (rand() - 0.5) * 0.7;
-    const len = 3 + rand() * 7;
-    cCtx.save();
-    cCtx.translate(x, y);
-    cCtx.rotate(ang);
-    const r = bright ? Math.floor(175 + rand() * 72) : Math.floor(48 + rand() * 42);
-    cCtx.fillStyle = `rgba(${r},${Math.floor(105 + rand() * 48)},${Math.floor(95 + rand() * 65)},0.30)`;
-    cCtx.fillRect(-0.8, 0, 1.6, len);
-    cCtx.restore();
-
-    const bShade = bright ? 205 : 62;
-    bCtx.fillStyle = `rgba(${bShade},${bShade},${bShade},0.25)`;
-    bCtx.fillRect(x, y, 1.8, 2.5 + rand() * 4.5);
-  }
+  // Batched organic grass blade streaks & small pebbles (avoids 18k save/restore calls)
+  cCtx.lineWidth = 1.4;
+  bCtx.lineWidth = 1.6;
+  const drawBladeBatch = (count, colorStyle, bumpStyle) => {
+    cCtx.strokeStyle = colorStyle;
+    bCtx.strokeStyle = bumpStyle;
+    cCtx.beginPath();
+    bCtx.beginPath();
+    for (let k = 0; k < count; k++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const ang = (rand() - 0.5) * 0.7;
+      const len = 2.5 + rand() * 5.0;
+      const dx = Math.sin(ang) * len;
+      const dy = Math.cos(ang) * len;
+      cCtx.moveTo(x, y);
+      cCtx.lineTo(x + dx, y + dy);
+      bCtx.moveTo(x, y);
+      bCtx.lineTo(x + dx * 0.85, y + dy * 0.85);
+    }
+    cCtx.stroke();
+    bCtx.stroke();
+  };
+  drawBladeBatch(2600, 'rgba(210, 132, 128, 0.28)', 'rgba(205, 205, 205, 0.24)');
+  drawBladeBatch(2600, 'rgba(68, 118, 110, 0.28)', 'rgba(62, 62, 62, 0.24)');
 
   const detailTex = new THREE.CanvasTexture(colorCanvas);
   detailTex.wrapS = detailTex.wrapT = THREE.RepeatWrapping;
@@ -131,7 +137,7 @@ function createTerrainDetailTextures(maxAnisotropy) {
 }
 
 function createWaterNormalMap(maxAnisotropy) {
-  const size = 512;
+  const size = 256;
   const hMap = new Float32Array(size * size);
   const rand = makeRand(40419);
 
@@ -193,9 +199,13 @@ function createWaterNormalMap(maxAnisotropy) {
   ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(42, 42);
-  tex.anisotropy = maxAnisotropy;
+  tex.repeat.set(52, 52);
+  tex.anisotropy = maxAnisoCheck(maxAnisotropy);
   return tex;
+}
+
+function maxAnisoCheck(maxAnisotropy) {
+  return Math.max(1, maxAnisotropy || 1);
 }
 
 export async function createTerrainAndWater(renderer, terrainMeta) {
@@ -203,7 +213,10 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
   const loader = new THREE.TextureLoader();
 
   const [heightBuf, splatRgbTex, splatRoadTex] = await Promise.all([
-    fetch('/map/heightmap.bin').then((r) => r.arrayBuffer()),
+    fetch('/map/heightmap.bin').then((r) => {
+      if (!r.ok) throw new Error(`heightmap.bin HTTP ${r.status}`);
+      return r.arrayBuffer();
+    }),
     loader.loadAsync('/map/splat_rgb.png'),
     loader.loadAsync('/map/splat_road.png'),
   ]);
@@ -607,7 +620,9 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
         `#include <begin_vertex>
         vec4 wp = modelMatrix * vec4(transformed, 1.0);
         if (uWaterPotato < 0.5) {
-          float wv = sin(wp.x * 0.08 + uTime * 1.35) * 0.07 + cos(wp.z * 0.09 - uTime * 1.1) * 0.06;
+          float edgeDist = max(abs(wp.x), abs(wp.z));
+          float waveFade = 1.0 - smoothstep(555.0, 598.0, edgeDist);
+          float wv = (sin(wp.x * 0.08 + uTime * 1.35) * 0.07 + cos(wp.z * 0.09 - uTime * 1.1) * 0.06) * waveFade;
           transformed.z += wv;
         }
         vWaterWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
@@ -775,25 +790,16 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
         tileGeos[i].setIndex(attr);
       }
     }
-    const wantBump = Boolean(terrainBump) ? bumpTex : null;
-    if (terrainMat.bumpMap !== wantBump) {
-      terrainMat.bumpMap = wantBump;
-      terrainMat.needsUpdate = true;
-    }
+    terrainMat.bumpScale = terrainBump ? 0.42 : 0.0;
     waterAnimEnabled = Boolean(waterAnimated);
     waterFastUniform.value = waterFast ? 1.0 : 0.0;
     waterPotatoUniform.value = potatoMode ? 1.0 : 0.0;
     waterGlint.value = waterSunGlint ? 1.0 : 0.0;
-    const wantWaterNrm = waterAnimEnabled && !waterFast ? waterNormalTex : null;
-    const wantWaterTrans = !potatoMode;
-    if (waterMat.normalMap !== wantWaterNrm || waterMat.transparent !== wantWaterTrans) {
-      waterMat.normalMap = wantWaterNrm;
-      waterMat.transparent = wantWaterTrans;
-      waterMat.roughness = potatoMode ? 0.85 : waterFast ? 0.28 : waterAnimEnabled ? 0.11 : 0.24;
-      waterMat.metalness = potatoMode ? 0.0 : 0.24;
-      waterMat.envMapIntensity = potatoMode || waterFast ? 0.0 : waterAnimEnabled ? 1.5 : 0.35;
-      waterMat.needsUpdate = true;
-    }
+    const nrmAmp = waterAnimEnabled && !waterFast && !potatoMode ? 0.55 : 0.0;
+    waterMat.normalScale.set(nrmAmp, nrmAmp);
+    waterMat.roughness = potatoMode ? 0.85 : waterFast ? 0.28 : waterAnimEnabled ? 0.11 : 0.24;
+    waterMat.metalness = potatoMode ? 0.0 : 0.24;
+    waterMat.envMapIntensity = potatoMode || waterFast ? 0.0 : waterAnimEnabled ? 1.5 : 0.35;
     innerWater.receiveShadow = Boolean(waterShadows);
   }
 

@@ -473,7 +473,7 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
     scene.environment = envIntensityScale > 0.01 ? envTex : null;
     refreshAppearance();
 
-    const skyScale = Math.max(0.22, (farClip * 0.85) / 2900);
+    const skyScale = Math.max(0.05, (farClip * 0.82) / 2900);
     skyDome.scale.setScalar(skyScale);
 
     sunLight.castShadow = Boolean(shadows);
@@ -502,7 +502,7 @@ export function createSkyAndLighting(scene, renderer, isSoftwareGl) {
 
   function updateAtmosphere(elapsed, playerPos) {
     skyUniforms.uTime.value = elapsed;
-    skyDome.position.set(playerPos.x, 0, playerPos.z);
+    skyDome.position.copy(playerPos);
 
     // Snap shadow frustum center to grid to avoid shadow shimmer and redundant shadow re-renders
     const invStep = 1 / shadowSnapStep;

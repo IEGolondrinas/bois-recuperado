@@ -354,6 +354,12 @@ export function createNightLights(scene, streetlamps = []) {
   const haloTimeUniform = { value: 0 };
 
   const haloGeo = new THREE.PlaneGeometry(1, 1);
+  const haloPulseArr = new Float32Array(Math.max(1, haloAnchors.length));
+  for (let i = 0; i < haloAnchors.length; i++) {
+    haloPulseArr[i] = haloAnchors[i].pulse ? 1.0 : 0.0;
+  }
+  haloGeo.setAttribute('aPulse', new THREE.InstancedBufferAttribute(haloPulseArr, 1));
+
   const haloMat = new THREE.MeshBasicMaterial({
     map: haloTex,
     color: 0xffffff,
@@ -371,6 +377,7 @@ export function createNightLights(scene, streetlamps = []) {
       .replace(
         '#include <common>',
         `#include <common>
+        attribute float aPulse;
         varying float vIsBeacon;`
       )
       .replace(
@@ -378,7 +385,7 @@ export function createNightLights(scene, streetlamps = []) {
         `#ifdef USE_INSTANCING
           vec4 instWorld = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
           float hScale = length(instanceMatrix[0].xyz);
-          vIsBeacon = step(9.4, hScale) * step(hScale, 9.6);
+          vIsBeacon = aPulse;
           vec4 mvPosition = viewMatrix * instWorld;
           mvPosition.xy += position.xy * hScale;
           gl_Position = projectionMatrix * mvPosition;
@@ -423,14 +430,16 @@ export function createNightLights(scene, streetlamps = []) {
   if (halosMesh.instanceColor) halosMesh.instanceColor.needsUpdate = true;
   if (haloAnchors.length > 0) nightGroup.add(halosMesh);
 
-  // Dynamic pool: 8 consistent 360-degree PointLights for the nearest active fixtures
-  // (avoids SpotLight self-occlusion & stale-shadow blackouts when approaching lamps)
+  // Dynamic pool: up to 8 consistent 360-degree PointLights for the nearest active fixtures
+  // Hidden during daytime so daytime fragment shaders incur zero PointLight evaluations
   const POOL_SIZE = 8;
+  let maxActiveLights = POOL_SIZE;
   const lightPool = [];
 
   for (let i = 0; i < POOL_SIZE; i++) {
     const pl = new THREE.PointLight(0xffc670, 0, 46, 1.45);
     pl.castShadow = false;
+    pl.visible = false;
     nightGroup.add(pl);
     lightPool.push(pl);
   }
@@ -446,9 +455,10 @@ export function createNightLights(scene, streetlamps = []) {
     haloOpacityUniform.value = THREE.MathUtils.clamp(nightFactor * 0.96, 0, 1);
     haloTimeUniform.value = elapsed;
 
-    if (!active) {
+    if (!active || maxActiveLights <= 0) {
       for (let i = 0; i < POOL_SIZE; i++) {
         lightPool[i].intensity = 0;
+        lightPool[i].visible = false;
       }
       return;
     }
@@ -479,20 +489,34 @@ export function createNightLights(scene, streetlamps = []) {
       nearestIdx[pos] = i;
     }
 
+    const activeCap = Math.min(POOL_SIZE, maxActiveLights);
     for (let i = 0; i < POOL_SIZE; i++) {
-      const idx = nearestIdx[i];
       const lgt = lightPool[i];
+      if (i >= activeCap) {
+        lgt.intensity = 0;
+        lgt.visible = false;
+        continue;
+      }
+      const idx = nearestIdx[i];
       if (idx < 0) {
         lgt.intensity = 0;
+        lgt.visible = false;
         continue;
       }
       const a = lightAnchors[idx];
       const fade = 1.0 - THREE.MathUtils.smoothstep(Math.sqrt(nearestDistSq[i]), 85, 165);
       const pulseMul = a.pulse ? 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(elapsed * 3.8), 2) : 1.0;
+      const finalIntensity = a.intensity * nightFactor * fade * pulseMul;
+      if (finalIntensity <= 0.01) {
+        lgt.intensity = 0;
+        lgt.visible = false;
+        continue;
+      }
+      lgt.visible = true;
       lgt.position.set(a.x, a.y, a.z);
       lgt.color.setHex(a.color);
       lgt.distance = a.distance;
-      lgt.intensity = a.intensity * nightFactor * fade * pulseMul;
+      lgt.intensity = finalIntensity;
     }
   }
 
@@ -500,6 +524,9 @@ export function createNightLights(scene, streetlamps = []) {
     nightGroup,
     lampCount,
     updateNightLights,
+    setMaxLights: (count) => {
+      maxActiveLights = Math.max(0, Math.min(POOL_SIZE, count | 0));
+    },
     setAllowShadows: () => {},
   };
 }

@@ -3,13 +3,14 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createTerrainAndWater } from './terrain.js';
-import { createWorld } from './world.js';
-import { createSkyAndLighting } from './atmosphere.js';
-import { createNightLights } from './nightlights.js';
-import { createWeatherSystem } from './weather.js';
-import { createMinimap } from './minimap.js';
-import { QUALITY_PRESETS, createTelemetrySystem } from './telemetry.js';
+import { createTerrainAndWater } from './terrain.js?v=win2';
+import { createWorld } from './world.js?v=win2';
+import { createSkyAndLighting } from './atmosphere.js?v=win2';
+import { createNightLights } from './nightlights.js?v=win2';
+import { createWeatherSystem } from './weather.js?v=win2';
+import { createMinimap } from './minimap.js?v=win2';
+import { ELEVATOR_BANKS } from './elevators.js?v=win2';
+import { QUALITY_PRESETS, createTelemetrySystem } from './telemetry.js?v=win2';
 
 const view = document.getElementById('view');
 const coordsEl = document.getElementById('coords');
@@ -55,7 +56,29 @@ const minimapZoomIn = document.getElementById('minimap-zoom-in');
 const minimapZoomOut = document.getElementById('minimap-zoom-out');
 const minimapModeBtn = document.getElementById('minimap-mode');
 
-// Detect software WebGL rasterizers and integrated laptop GPUs
+const elevHudEl = document.getElementById('elev-hud');
+const elevTitleEl = document.getElementById('elev-title');
+const elevFloorBadgeEl = document.getElementById('elev-floor-badge');
+const elevHintEl = document.getElementById('elev-hint');
+const elevFloorsEl = document.getElementById('elev-floors');
+
+// Probe WebGL renderer string prior to context creation so software GL skips MSAA
+function probeGpuString() {
+  try {
+    const probe = document.createElement('canvas');
+    const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+    if (!gl) return '';
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const raw = String(
+      dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || ''
+    );
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return raw;
+  } catch {
+    return '';
+  }
+}
+
 function getRawGpuString(renderer) {
   try {
     const gl = renderer.getContext();
@@ -77,12 +100,15 @@ function detectIntegratedGpu(gpuStr) {
   return /Radeon\(TM\) Graphics|Radeon.*Vega|Intel.*(UHD|Iris|HD Graphics|Xe)|Apple M\d|Mali|Adreno/i.test(gpuStr);
 }
 
+const probedGpuStr = probeGpuString();
+const isSoftwareGlHint = detectSoftwareGl(probedGpuStr);
+
 const renderer = new THREE.WebGLRenderer({
-  antialias: true,
+  antialias: !isSoftwareGlHint,
   powerPreference: 'high-performance',
 });
-const rawGpuStr = getRawGpuString(renderer);
-const isSoftwareGl = detectSoftwareGl(rawGpuStr);
+const rawGpuStr = probedGpuStr || getRawGpuString(renderer);
+const isSoftwareGl = isSoftwareGlHint || detectSoftwareGl(rawGpuStr);
 const isIntegratedGpu = !isSoftwareGl && detectIntegratedGpu(rawGpuStr);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl || isIntegratedGpu ? 1 : 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -100,25 +126,33 @@ camera.rotation.order = 'YXZ';
 
 const atmosphere = createSkyAndLighting(scene, renderer, isSoftwareGl);
 
-// HDR Post-processing pipeline (activated exclusively in Ultra preset)
-const bloomTarget = new THREE.WebGLRenderTarget(
-  Math.max(1, Math.floor(window.innerWidth * renderer.getPixelRatio())),
-  Math.max(1, Math.floor(window.innerHeight * renderer.getPixelRatio())),
-  { type: THREE.HalfFloatType }
-);
-const composer = new EffectComposer(renderer, bloomTarget);
-const renderPass = new RenderPass(scene, camera);
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.28,
-  0.55,
-  0.9
-);
-const outputPass = new OutputPass();
-composer.addPass(renderPass);
-composer.addPass(bloomPass);
-composer.addPass(outputPass);
+// Lazy HDR Post-processing pipeline (allocated only when Ultra bloom is enabled on hardware GPUs)
+let bloomTarget = null;
+let composer = null;
+let bloomPass = null;
 let usePostBloom = false;
+
+function ensurePostComposer(dpr) {
+  if (!composer) {
+    bloomTarget = new THREE.WebGLRenderTarget(
+      Math.max(1, Math.floor(window.innerWidth * dpr)),
+      Math.max(1, Math.floor(window.innerHeight * dpr)),
+      { type: THREE.HalfFloatType }
+    );
+    composer = new EffectComposer(renderer, bloomTarget);
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.28,
+      0.55,
+      0.9
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+  }
+  composer.setPixelRatio(dpr);
+  composer.setSize(window.innerWidth, window.innerHeight);
+}
 
 const PERF_STORAGE_KEY = 'bois_perf_v2';
 function loadPerfPrefs() {
@@ -194,10 +228,9 @@ function applyQualityPreset(key, { resetCap = true, fromAuto = false } = {}) {
   const dpr = Math.min(window.devicePixelRatio || 1, maxDprCap);
   renderer.setPixelRatio(dpr);
   renderer.setSize(window.innerWidth, window.innerHeight);
-  usePostBloom = Boolean(p.postBloom);
+  usePostBloom = Boolean(p.postBloom) && !isSoftwareGl;
   if (usePostBloom) {
-    composer.setPixelRatio(dpr);
-    composer.setSize(window.innerWidth, window.innerHeight);
+    ensurePostComposer(dpr);
   }
 
   const desiredShadowType = isIntegratedGpu && p.id !== 'ultra'
@@ -221,7 +254,11 @@ function applyQualityPreset(key, { resetCap = true, fromAuto = false } = {}) {
     worldApi.updateLod(playerPos);
   }
   if (terrainApi) terrainApi.setQuality(p);
-  if (nightApi) nightApi.setAllowShadows(p.nightShadows);
+  if (nightApi) {
+    nightApi.setAllowShadows(p.nightShadows);
+    const maxNightLights = p.id === 'ultra' ? 8 : p.id === 'balanced' ? 6 : p.id === 'eco' ? 3 : 0;
+    nightApi.setMaxLights(maxNightLights);
+  }
   if (weatherApi) weatherApi.setDensity(p.weatherDensity ?? 0.72, Boolean(p.weatherSplashes));
 
   telemetry.setConfig({ preset: currentPresetKey, cap: fpsCap, auto: autoAdapt });
@@ -236,10 +273,16 @@ const playerVel = new THREE.Vector3();
 let yaw = 0; // Facing North (-Z) toward Downtown Big City
 let pitch = -0.06;
 let flyMode = false;
+let activeLadder = null;
+let ladderCooldown = 0;
+let nearLadder = false;
 let isGrounded = false;
+let coyoteTimer = 0;
+let jumpBufferTimer = 0;
 let dragLookActive = false;
 let pointerLocked = false;
 let activeDrag = false;
+let mouseDownOnCanvas = false;
 let lastPointerX = 0;
 let lastPointerY = 0;
 let worldReady = false;
@@ -252,6 +295,7 @@ const keys = Object.create(null);
 const forwardVec = new THREE.Vector3();
 const rightVec = new THREE.Vector3();
 const moveVec = new THREE.Vector3();
+const stepProbePos = new THREE.Vector3();
 
 let worldApi = null;
 let terrainApi = null;
@@ -265,13 +309,114 @@ function setProgress(pct, text) {
   loadStatusEl.textContent = text;
 }
 
+let lastElevUiSig = '';
+let elevActiveFlag = false;
+
+function formatFloorLabel(idx) {
+  return idx === 0 ? 'PB' : `P${idx + 1}`;
+}
+
+function updateElevatorUi() {
+  const state = worldApi?.elevators ? worldApi.elevators.getUiState() : null;
+  if (!state) {
+    if (lastElevUiSig !== 'hidden') {
+      lastElevUiSig = 'hidden';
+      elevHudEl.classList.add('hidden');
+      elevFloorsEl.innerHTML = '';
+      if (elevActiveFlag) {
+        elevActiveFlag = false;
+        updateModeUi();
+      }
+    }
+    return;
+  }
+
+  const nextInside = state.mode === 'inside';
+  if (nextInside !== elevActiveFlag) {
+    elevActiveFlag = nextInside;
+    updateModeUi();
+  }
+
+  const sig = `${state.id}|${state.mode}|${state.currentFloor}|${state.targetFloor}|${state.hallFloor ?? -1}|${state.moving ? 1 : 0}`;
+  if (sig === lastElevUiSig) return;
+  const rebuildButtons =
+    !lastElevUiSig.startsWith(`${state.id}|${state.mode}|`) || elevFloorsEl.childElementCount === 0;
+  lastElevUiSig = sig;
+
+  elevHudEl.classList.remove('hidden');
+  elevTitleEl.textContent = `${state.building} · ${state.label}`;
+  const curLabel = formatFloorLabel(state.currentFloor);
+  const tgtLabel = formatFloorLabel(state.targetFloor);
+  const arrow = state.moving ? (state.targetFloor > state.currentFloor ? '▲ ' : '▼ ') : '';
+  elevFloorBadgeEl.textContent =
+    state.moving ? `${arrow}${curLabel} → ${tgtLabel}` : `${curLabel} / P${state.totalFloors}`;
+
+  if (state.mode === 'outside') {
+    elevHintEl.textContent = state.moving
+      ? `Ascensor en camino (${arrow}${curLabel})...`
+      : 'Presiona [E] o haz clic para llamar al ascensor';
+    if (rebuildButtons) {
+      elevFloorsEl.innerHTML = '';
+      const callBtn = document.createElement('button');
+      callBtn.className = 'btn elev-btn';
+      callBtn.type = 'button';
+      callBtn.textContent = 'Llamar [E]';
+      callBtn.addEventListener('click', () => {
+        if (worldApi?.elevators) {
+          markActive();
+          worldApi.elevators.callNearest();
+        }
+      });
+      elevFloorsEl.appendChild(callBtn);
+    }
+  } else {
+    elevHintEl.textContent = '[R] Subir · [F] Bajar · [E] Exprés (PB ↔ Último)';
+    if (rebuildButtons) {
+      elevFloorsEl.innerHTML = '';
+      for (let i = 0; i < state.totalFloors; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'btn elev-btn';
+        btn.type = 'button';
+        btn.dataset.floorIdx = String(i);
+        btn.textContent = i === 0 ? 'PB' : String(i + 1);
+        btn.addEventListener('click', () => {
+          if (worldApi?.elevators) {
+            markActive();
+            worldApi.elevators.goFloor(i);
+          }
+        });
+        elevFloorsEl.appendChild(btn);
+      }
+    }
+    const btns = elevFloorsEl.children;
+    for (let i = 0; i < btns.length; i++) {
+      const b = btns[i];
+      b.classList.toggle('active', i === state.currentFloor);
+      b.classList.toggle('target', state.moving && i === state.targetFloor);
+    }
+  }
+}
+
 function updateModeUi() {
   btnModeWalk.classList.toggle('active', !flyMode);
   btnModeFly.classList.toggle('active', flyMode);
-  modeBadgeEl.textContent = flyMode ? 'Vuelo libre' : 'Caminar';
+  if (elevActiveFlag && !flyMode) {
+    modeBadgeEl.textContent = 'En Ascensor (R/F/E)';
+    return;
+  }
+  modeBadgeEl.textContent = activeLadder
+    ? 'Escalando (W/S · Espacio)'
+    : flyMode
+      ? 'Vuelo libre'
+      : nearLadder
+        ? 'Caminar · Escalera'
+        : 'Caminar';
 }
 
 function teleportToPoi(poi) {
+  activeLadder = null;
+  ladderCooldown = 0;
+  nearLadder = false;
   const spawnX = poi.x;
   const spawnZ = poi.label === 'Big City' ? poi.z + 36 : poi.z;
   const approxY = Math.max(poi.y || 0, terrainApi.groundAt(spawnX, spawnZ));
@@ -283,6 +428,8 @@ function teleportToPoi(poi) {
     playerPos.y = cleanGround + 1.72;
   }
   playerVel.set(0, 0, 0);
+  coyoteTimer = 0;
+  jumpBufferTimer = 0;
   // Look toward island center when spawning on outer districts, or north in Big City
   if (poi.label === 'Big City') {
     yaw = 0;
@@ -292,12 +439,16 @@ function teleportToPoi(poi) {
     pitch = -0.08;
   }
   isGrounded = !flyMode;
+  updateModeUi();
   if (worldApi) worldApi.updateLod(playerPos);
   if (minimapApi) minimapApi.forceRedraw();
 }
 
 function teleportToCoords(wx, wz) {
   if (!worldReady) return;
+  activeLadder = null;
+  ladderCooldown = 0;
+  nearLadder = false;
   const approxY = terrainApi.groundAt(wx, wz);
   const surfaceY = Math.max(
     manifestData.terrain.waterLevel - 0.35,
@@ -313,7 +464,10 @@ function teleportToCoords(wx, wz) {
     playerPos.y = cleanGround + 1.72;
   }
   playerVel.set(0, 0, 0);
+  coyoteTimer = 0;
+  jumpBufferTimer = 0;
   isGrounded = !flyMode;
+  updateModeUi();
   if (worldApi) worldApi.updateLod(playerPos);
   if (minimapApi) minimapApi.forceRedraw();
 }
@@ -330,6 +484,7 @@ function buildPoiButtons(pois) {
       if (!worldReady) return;
       poiListEl.querySelectorAll('.poi-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
+      if (minimapApi) minimapApi.setActivePoi(idx);
       teleportToPoi(poi);
     });
     poiListEl.appendChild(btn);
@@ -339,7 +494,11 @@ function buildPoiButtons(pois) {
 async function initWorld() {
   try {
     setProgress(15, 'Cargando manifiesto de BoisCounty...');
-    manifestData = await fetch('/map/manifest.json').then((r) => r.json());
+    const manifestRes = await fetch('/map/manifest.json');
+    if (!manifestRes.ok) {
+      throw new Error(`No se pudo cargar /map/manifest.json (${manifestRes.status})`);
+    }
+    manifestData = await manifestRes.json();
     buildPoiButtons(manifestData.pois);
 
     setProgress(38, 'Construyendo terreno 513×513 y océano...');
@@ -361,7 +520,8 @@ async function initWorld() {
       scene,
       renderer,
       terrainApi.groundAt,
-      manifestData.terrain.waterLevel
+      manifestData.terrain.waterLevel,
+      worldApi.sampleSurfaceAt
     );
     weatherApi.setWeather(activeWeather);
 
@@ -376,21 +536,45 @@ async function initWorld() {
       splatRgbImage: terrainApi.splatRgbImage,
       splatRoadImage: terrainApi.splatRoadImage,
       pois: manifestData.pois,
+      elevators: ELEVATOR_BANKS,
       onInteract: markActive,
       onSelectPoi: (poi, idx) => {
         if (!worldReady) return;
         const buttons = poiListEl.querySelectorAll('.poi-btn');
         buttons.forEach((b, bIdx) => b.classList.toggle('active', bIdx === idx));
+        minimapApi.setActivePoi(idx);
         teleportToPoi(poi);
+      },
+      onSelectElevator: (bank) => {
+        if (!worldReady) return;
+        activeLadder = null;
+        ladderCooldown = 0;
+        nearLadder = false;
+        flyMode = false;
+        playerPos.set(bank.x, bank.y + 1.72, bank.z);
+        worldApi.resolveCollisions(playerPos, bank.y, 0.38);
+        playerVel.set(0, 0, 0);
+        coyoteTimer = 0;
+        jumpBufferTimer = 0;
+        isGrounded = true;
+        yaw = bank.faceYaw;
+        pitch = 0.02;
+        poiListEl.querySelectorAll('.poi-btn').forEach((b) => b.classList.remove('active'));
+        minimapApi.setActivePoi(-1);
+        updateModeUi();
+        if (worldApi) worldApi.updateLod(playerPos);
+        if (minimapApi) minimapApi.forceRedraw();
       },
       onSelectPoint: (wx, wz) => {
         if (!worldReady) return;
         poiListEl.querySelectorAll('.poi-btn').forEach((b) => b.classList.remove('active'));
+        minimapApi.setActivePoi(-1);
         teleportToCoords(wx, wz);
       },
     });
+    minimapApi.setActivePoi(0);
 
-    // Spawn cleanly in Big City overlooking downtown and pre-compile all GPU shaders
+    // Spawn cleanly in Big City overlooking downtown and pre-compile GPU shaders on hardware GPUs
     teleportToPoi(manifestData.pois[0]);
     camera.position.copy(playerPos);
     camera.rotation.y = yaw;
@@ -398,7 +582,9 @@ async function initWorld() {
     applyQualityPreset(currentPresetKey, { resetCap: false });
     atmosphere.updateAtmosphere(0, playerPos);
     renderer.shadowMap.needsUpdate = true;
-    renderer.compile(scene, camera);
+    if (!isSoftwareGl) {
+      renderer.compile(scene, camera);
+    }
 
     worldReady = true;
     telemetry.resetAutoAdaptTimer();
@@ -411,29 +597,90 @@ async function initWorld() {
   }
 }
 
-// Input & camera handlers
+function clearKeys() {
+  for (const k in keys) keys[k] = false;
+  activeDrag = false;
+  mouseDownOnCanvas = false;
+}
+
+function enableDragFallback() {
+  dragLookActive = true;
+  if (mouseDownOnCanvas) {
+    activeDrag = true;
+  }
+}
+
+window.addEventListener('blur', clearKeys);
+
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  if (usePostBloom) {
+  if (usePostBloom && composer) {
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(window.innerWidth, window.innerHeight);
   }
 });
 
 window.addEventListener('keydown', (e) => {
+  const modalOpen = !startModal.classList.contains('hidden');
+  if (modalOpen) {
+    if (e.code === 'Enter' && worldReady && document.activeElement !== btnDrag) {
+      e.preventDefault();
+      btnFps.click();
+    }
+    return;
+  }
+
+  if (
+    e.code === 'Space' ||
+    e.code === 'ArrowUp' ||
+    e.code === 'ArrowDown' ||
+    e.code === 'ArrowLeft' ||
+    e.code === 'ArrowRight'
+  ) {
+    e.preventDefault();
+  }
+
+  if (e.code === 'Space' && !e.repeat && !flyMode) {
+    jumpBufferTimer = 0.12;
+  }
   keys[e.code] = true;
   markActive();
+
   if (e.code === 'KeyV' && worldReady) {
     flyMode = !flyMode;
+    activeLadder = null;
+    ladderCooldown = 0;
+    nearLadder = false;
     playerVel.set(0, 0, 0);
+    coyoteTimer = 0;
+    jumpBufferTimer = 0;
     updateModeUi();
+  } else if (e.code === 'KeyM' && worldReady) {
+    dragLookActive = !dragLookActive;
+    if (dragLookActive) {
+      if (document.pointerLockElement) document.exitPointerLock?.();
+      showPerfToast('Control: Modo Arrastrar');
+    } else {
+      activeDrag = false;
+      requestFpsLock();
+      showPerfToast('Control: Modo FPS (Mouse)');
+    }
   } else if (e.code === 'KeyH') {
     dockWrap.classList.toggle('collapsed');
     dockToggle.textContent = dockWrap.classList.contains('collapsed')
       ? 'Panel (H) ▲'
       : 'Panel (H) ▼';
+  } else if (e.code === 'KeyE' && !e.repeat && !flyMode && worldReady && worldApi?.elevators) {
+    if (!worldApi.elevators.callNearest()) {
+      worldApi.elevators.expressRide();
+    }
+    updateElevatorUi();
+  } else if (e.code === 'KeyR' && !e.repeat && !flyMode && worldReady && worldApi?.elevators) {
+    if (worldApi.elevators.stepFloor(1)) updateElevatorUi();
+  } else if (e.code === 'KeyF' && !e.repeat && !flyMode && worldReady && worldApi?.elevators) {
+    if (worldApi.elevators.stepFloor(-1)) updateElevatorUi();
   } else if (e.code === 'KeyT') {
     const hidden = perfPanel.classList.toggle('hidden');
     btnPerf.classList.toggle('active', !hidden);
@@ -447,22 +694,27 @@ window.addEventListener('keyup', (e) => {
 function requestFpsLock() {
   try {
     const res = renderer.domElement.requestPointerLock?.();
-    if (res && typeof res.catch === 'function') {
+    if (!res && typeof renderer.domElement.requestPointerLock !== 'function') {
+      enableDragFallback();
+    } else if (res && typeof res.catch === 'function') {
       res.catch(() => {
-        dragLookActive = true;
+        enableDragFallback();
       });
     }
   } catch {
-    dragLookActive = true;
+    enableDragFallback();
   }
 }
 
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === renderer.domElement;
+  if (!pointerLocked) {
+    clearKeys();
+  }
 });
 
 document.addEventListener('pointerlockerror', () => {
-  dragLookActive = true;
+  enableDragFallback();
 });
 
 document.addEventListener('mousemove', (e) => {
@@ -483,21 +735,34 @@ document.addEventListener('mousemove', (e) => {
 
 renderer.domElement.addEventListener('mousedown', (e) => {
   markActive();
-  if (!worldReady) return;
-  if (!dragLookActive && startModal.classList.contains('hidden')) {
+  if (!worldReady || !startModal.classList.contains('hidden')) return;
+  mouseDownOnCanvas = true;
+  lastPointerX = e.clientX;
+  lastPointerY = e.clientY;
+  if (!dragLookActive) {
     requestFpsLock();
-  } else if (dragLookActive) {
+  } else {
     activeDrag = true;
-    lastPointerX = e.clientX;
-    lastPointerY = e.clientY;
   }
 });
 
 window.addEventListener('mouseup', () => {
   activeDrag = false;
+  mouseDownOnCanvas = false;
 });
 
-window.addEventListener('click', markActive, { passive: true });
+// Prevent focused toolbar/dock buttons from intercepting Spacebar jumps after mouse click
+window.addEventListener(
+  'click',
+  (e) => {
+    markActive();
+    if (e.detail > 0 && e.target instanceof Element) {
+      const btn = e.target.closest('button');
+      if (btn) btn.blur();
+    }
+  },
+  { passive: true }
+);
 window.addEventListener('wheel', markActive, { passive: true });
 
 renderer.domElement.addEventListener(
@@ -554,12 +819,18 @@ dockToggle.addEventListener('click', () => {
 
 btnModeWalk.addEventListener('click', () => {
   flyMode = false;
+  activeLadder = null;
+  ladderCooldown = 0;
+  nearLadder = false;
   playerVel.set(0, 0, 0);
   updateModeUi();
 });
 
 btnModeFly.addEventListener('click', () => {
   flyMode = true;
+  activeLadder = null;
+  ladderCooldown = 0;
+  nearLadder = false;
   playerVel.set(0, 0, 0);
   updateModeUi();
 });
@@ -719,7 +990,9 @@ let perfUiTimer = 0;
 let lodTimer = 0;
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
+  if (document.hidden) {
+    clearKeys();
+  } else {
     prevTime = performance.now();
     lastRenderTime = 0;
   }
@@ -727,9 +1000,18 @@ document.addEventListener('visibilitychange', () => {
 
 function updatePlayer(dt) {
   if (!worldReady) return;
+  if (worldApi?.elevators) {
+    worldApi.elevators.update(dt, playerPos, playerPos.y - 1.72, flyMode);
+    updateElevatorUi();
+  }
   const boost = keys.ShiftLeft || keys.ShiftRight;
 
   if (flyMode) {
+    if (activeLadder || nearLadder) {
+      activeLadder = null;
+      nearLadder = false;
+      updateModeUi();
+    }
     const speed = boost ? 54 : 24;
     camera.getWorldDirection(forwardVec);
     rightVec.crossVectors(forwardVec, camera.up).normalize();
@@ -750,40 +1032,192 @@ function updatePlayer(dt) {
     playerPos.z = THREE.MathUtils.clamp(playerPos.z, -950, 950);
     playerPos.y = THREE.MathUtils.clamp(playerPos.y, -5, 420);
   } else {
-    const speed = boost ? 18 : 8.8;
+    const waterLevel = manifestData.terrain.waterLevel;
+    const footYPre = playerPos.y - 1.72;
+    ladderCooldown = Math.max(0, ladderCooldown - dt);
+
+    const nearbyLad = worldApi.findNearbyLadder(playerPos, footYPre);
+    const nextNearLadder = Boolean(nearbyLad);
+    if (nextNearLadder !== nearLadder) {
+      nearLadder = nextNearLadder;
+      updateModeUi();
+    }
+
+    const wantForward = Boolean(keys.KeyW || keys.ArrowUp);
+    const wantBackward = Boolean(keys.KeyS || keys.ArrowDown);
+    const anyHorizKey = Boolean(
+      wantForward || wantBackward ||
+      keys.KeyA || keys.ArrowLeft ||
+      keys.KeyD || keys.ArrowRight
+    );
+
+    if (!activeLadder && ladderCooldown <= 0 && nearbyLad) {
+      const fromTop = footYPre >= nearbyLad.maxY - 0.5;
+      const shouldGrab = fromTop
+        ? (wantBackward || (pitch < -0.45 && wantForward))
+        : (anyHorizKey || (!isGrounded && playerVel.y < -1.5));
+      if (shouldGrab) {
+        activeLadder = nearbyLad;
+        playerVel.set(0, 0, 0);
+        isGrounded = false;
+        coyoteTimer = 0;
+        jumpBufferTimer = 0;
+        if (fromTop) {
+          playerPos.y = Math.min(playerPos.y, nearbyLad.maxY + 1.55);
+        }
+        updateModeUi();
+      }
+    }
+
+    if (activeLadder) {
+      const blend = Math.min(1, dt * 12);
+      playerPos.x = THREE.MathUtils.lerp(playerPos.x, activeLadder.x, blend);
+      playerPos.z = THREE.MathUtils.lerp(playerPos.z, activeLadder.z, blend);
+
+      const climbSpeed = boost ? 9.5 : 5.8;
+      let climbVel = 0;
+      if (wantForward) climbVel += climbSpeed;
+      if (wantBackward) climbVel -= climbSpeed;
+
+      if (jumpBufferTimer > 0) {
+        const sinY = Math.sin(yaw);
+        const cosY = Math.cos(yaw);
+        playerPos.x = THREE.MathUtils.clamp(playerPos.x - sinY * 1.05, -580, 580);
+        playerPos.z = THREE.MathUtils.clamp(playerPos.z - cosY * 1.05, -580, 580);
+        worldApi.resolveCollisions(playerPos, playerPos.y - 1.72, 0.38);
+        playerVel.set(0, 6.2, 0);
+        activeLadder = null;
+        ladderCooldown = 0.45;
+        jumpBufferTimer = 0;
+        isGrounded = false;
+        updateModeUi();
+        return;
+      }
+
+      playerPos.y += climbVel * dt;
+      const footY = playerPos.y - 1.72;
+
+      if (climbVel > 0 && footY >= activeLadder.maxY - 0.08) {
+        playerPos.x = activeLadder.exitX;
+        playerPos.z = activeLadder.exitZ;
+        const exitGround = Math.max(activeLadder.exitY, activeLadder.maxY - 0.2);
+        playerPos.y = exitGround + 1.72;
+        worldApi.resolveCollisions(playerPos, exitGround, 0.38);
+        playerVel.set(0, 0, 0);
+        activeLadder = null;
+        ladderCooldown = 0.55;
+        isGrounded = true;
+        updateModeUi();
+        return;
+      }
+
+      if (climbVel <= 0 && footY <= activeLadder.minY - 0.2) {
+        const groundHere = Math.max(
+          waterLevel - 0.35,
+          worldApi.sampleSurfaceAt(playerPos.x, playerPos.z, footY)
+        );
+        if (footY <= groundHere + 0.15) {
+          playerPos.y = groundHere + 1.72;
+          playerVel.set(0, 0, 0);
+          activeLadder = null;
+          ladderCooldown = 0.35;
+          isGrounded = true;
+          updateModeUi();
+          return;
+        }
+      }
+
+      playerPos.y = THREE.MathUtils.clamp(
+        playerPos.y,
+        activeLadder.minY + 1.4,
+        activeLadder.maxY + 1.75
+      );
+      return;
+    }
+
+    const wasGrounded = isGrounded;
+    coyoteTimer = wasGrounded ? 0.12 : Math.max(0, coyoteTimer - dt);
+    jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
+
+    const preSupportY = worldApi.sampleFootSurfaceAt(playerPos.x, playerPos.z, footYPre);
+    const inWater = preSupportY < waterLevel - 0.08 && footYPre <= waterLevel + 0.08;
+
+    const speed = inWater ? (boost ? 9.2 : 5.4) : (boost ? 18 : 8.8);
     const sinY = Math.sin(yaw);
     const cosY = Math.cos(yaw);
     forwardVec.set(-sinY, 0, -cosY);
     rightVec.set(cosY, 0, -sinY);
     moveVec.set(0, 0, 0);
 
-    if (keys.KeyW || keys.ArrowUp) moveVec.add(forwardVec);
-    if (keys.KeyS || keys.ArrowDown) moveVec.sub(forwardVec);
+    if (wantForward) moveVec.add(forwardVec);
+    if (wantBackward) moveVec.sub(forwardVec);
     if (keys.KeyD || keys.ArrowRight) moveVec.add(rightVec);
     if (keys.KeyA || keys.ArrowLeft) moveVec.sub(rightVec);
 
-    const footYPre = playerPos.y - 1.72;
+    let moveDirX = 0;
+    let moveDirZ = 0;
+    let footYStep = footYPre;
+    let steppedUpY = -Infinity;
+
     if (moveVec.lengthSq() > 0) {
-      moveVec.normalize().multiplyScalar(speed * dt);
+      moveVec.normalize();
+      moveDirX = moveVec.x;
+      moveDirZ = moveVec.z;
+      moveVec.multiplyScalar(speed * dt);
       const moveLen = moveVec.length();
       const steps = Math.max(1, Math.ceil(moveLen / 0.2));
       const sx = moveVec.x / steps;
       const sz = moveVec.z / steps;
+      const stepDot = sx * sx + sz * sz;
+
       for (let s = 0; s < steps; s++) {
-        playerPos.x = THREE.MathUtils.clamp(playerPos.x + sx, -580, 580);
-        playerPos.z = THREE.MathUtils.clamp(playerPos.z + sz, -580, 580);
-        worldApi.resolveCollisions(playerPos, footYPre, 0.38);
+        const startX = playerPos.x;
+        const startZ = playerPos.z;
+        playerPos.x = THREE.MathUtils.clamp(startX + sx, -580, 580);
+        playerPos.z = THREE.MathUtils.clamp(startZ + sz, -580, 580);
+        worldApi.resolveCollisions(playerPos, footYStep, 0.38);
+
+        if (stepDot > 1e-8 && (isGrounded || coyoteTimer > 0)) {
+          const progress = (playerPos.x - startX) * sx + (playerPos.z - startZ) * sz;
+          if (progress < stepDot * 0.72) {
+            const tryX = THREE.MathUtils.clamp(startX + sx * 1.15, -580, 580);
+            const tryZ = THREE.MathUtils.clamp(startZ + sz * 1.15, -580, 580);
+            const upY = worldApi.sampleFootSurfaceAt(tryX, tryZ, footYStep, 0.86, moveDirX, moveDirZ);
+            if (upY > footYStep + 0.04 && upY <= footYStep + 0.86) {
+              const ceilAtStep = worldApi.sampleCeilingAt(tryX, tryZ, upY);
+              if (ceilAtStep >= upY + 1.66) {
+                stepProbePos.set(tryX, upY + 1.72, tryZ);
+                worldApi.resolveCollisions(stepProbePos, upY, 0.38);
+                const stepProgress = (stepProbePos.x - startX) * sx + (stepProbePos.z - startZ) * sz;
+                if (stepProgress > progress + stepDot * 0.12) {
+                  playerPos.x = stepProbePos.x;
+                  playerPos.z = stepProbePos.z;
+                  footYStep = upY;
+                  if (upY > steppedUpY) steppedUpY = upY;
+                }
+              }
+            }
+          }
+        }
+      }
+      if (steppedUpY > -Infinity) {
+        playerPos.y = Math.max(playerPos.y, steppedUpY + 1.72);
+        playerVel.y = Math.max(0, playerVel.y);
       }
     } else if (!isGrounded) {
       worldApi.resolveCollisions(playerPos, footYPre, 0.38);
     }
 
-    if (keys.Space && isGrounded) {
-      playerVel.y = 8.6;
+    let justJumped = false;
+    if ((jumpBufferTimer > 0 || keys.Space) && (isGrounded || coyoteTimer > 0 || steppedUpY > -Infinity)) {
+      playerVel.y = inWater ? 7.2 : 8.6;
       isGrounded = false;
+      coyoteTimer = 0;
+      jumpBufferTimer = 0;
+      justJumped = true;
     }
 
-    playerVel.y -= 22.0 * dt;
+    playerVel.y = Math.max(-45, playerVel.y - 22.0 * dt);
     playerPos.y += playerVel.y * dt;
 
     const footY = playerPos.y - 1.72;
@@ -795,19 +1229,29 @@ function updatePlayer(dt) {
       }
     }
 
+    // Swept vertical check prevents high-speed falls from tunneling through bridges or roofs
+    const footYCheck = playerVel.y <= 0 ? Math.max(footYStep, footY) : footY;
+    const stepAllowance = steppedUpY > -Infinity ? 0.86 : 0.62;
     const supportY = Math.max(
-      manifestData.terrain.waterLevel - 0.35,
-      worldApi.sampleSurfaceAt(playerPos.x, playerPos.z, playerPos.y - 1.72)
+      waterLevel - 0.35,
+      worldApi.sampleFootSurfaceAt(playerPos.x, playerPos.z, footYCheck, stepAllowance, moveDirX, moveDirZ)
     );
     const eyeMin = supportY + 1.72;
     if (playerPos.y <= eyeMin) {
       if (playerVel.y <= 0) {
         const stepDelta = eyeMin - playerPos.y;
-        playerPos.y = stepDelta > 0.04 && stepDelta < 0.75
+        playerPos.y = stepDelta > 0.04 && stepDelta < 0.88
           ? THREE.MathUtils.lerp(playerPos.y, eyeMin, Math.min(1, dt * 18))
           : eyeMin;
         playerVel.y = 0;
+        isGrounded = true;
+      } else {
+        isGrounded = false;
       }
+    } else if (wasGrounded && !justJumped && playerVel.y <= 0 && (playerPos.y - eyeMin) <= 0.42) {
+      // Smoothly follow downward stairs, curbs, and bridge slopes without micro-bouncing
+      playerPos.y = THREE.MathUtils.lerp(playerPos.y, eyeMin, Math.min(1, dt * 20));
+      playerVel.y = 0;
       isGrounded = true;
     } else {
       isGrounded = false;
@@ -851,14 +1295,43 @@ function updateTelemetryUi(isIdleCooling = false) {
   }
 }
 
+// Wait for software GPU command completion before scheduling the next frame
+function afterDraw(cb) {
+  const gl = renderer.getContext();
+  if (gl && typeof gl.fenceSync === 'function') {
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (sync) {
+      gl.flush();
+      const poll = () => {
+        if (gl.isContextLost()) return;
+        const status = gl.getSyncParameter(sync, gl.SYNC_STATUS);
+        if (status === gl.SIGNALED || status === gl.WAIT_FAILED) {
+          gl.deleteSync(sync);
+          cb();
+        } else {
+          setTimeout(poll, 8);
+        }
+      };
+      setTimeout(poll, 8);
+      return;
+    }
+  }
+  setTimeout(cb, 80);
+}
+
+function scheduleNextFrame() {
+  requestAnimationFrame(tick);
+}
+
 function tick(now) {
-  if (isSoftwareGl) {
-    setTimeout(() => requestAnimationFrame(tick), 16);
-  } else {
+  if (!isSoftwareGl) {
     requestAnimationFrame(tick);
   }
 
-  if (document.hidden) return;
+  if (document.hidden) {
+    if (isSoftwareGl) setTimeout(scheduleNextFrame, 120);
+    return;
+  }
 
   const preset = QUALITY_PRESETS[currentPresetKey];
   const anyMoveKey =
@@ -867,11 +1340,16 @@ function tick(now) {
     keys.Space || keys.KeyE || keys.KeyC || keys.KeyQ;
   if (anyMoveKey) markActive();
 
+  const elevUi = worldApi?.elevators ? worldApi.elevators.getUiState() : null;
+  if (elevUi?.moving) markActive();
+
   const isIdleCooling =
     worldReady &&
     preset.idleFps > 0 &&
     !anyMoveKey &&
     !activeDrag &&
+    !activeLadder &&
+    !elevUi?.moving &&
     (isGrounded || flyMode) &&
     now - lastActivityAt > 1100;
 
@@ -883,6 +1361,7 @@ function tick(now) {
     const minInterval = 1000 / effectiveCap;
     const jitterSlack = Math.min(6.0, minInterval * 0.22);
     if (now - lastRenderTime < minInterval - jitterSlack) {
+      if (isSoftwareGl) scheduleNextFrame();
       return;
     }
   }
@@ -890,21 +1369,34 @@ function tick(now) {
   lastRenderTime = now;
 
   const frameStart = performance.now();
-  const dt = Math.min(0.05, (now - prevTime) / 1000);
+  const rawDt = Math.max(0.001, (now - prevTime) / 1000);
+  const dt = Math.min(0.05, rawDt);
+  const visualDt = Math.min(0.15, rawDt);
   prevTime = now;
-  elapsed += dt;
+  elapsed += visualDt;
 
   updatePlayer(dt);
+
+  const isMoving = Boolean(
+    keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD ||
+    keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight
+  );
+  const isSprinting = Boolean(keys.ShiftLeft || keys.ShiftRight) && isMoving;
+  const targetFov = isSprinting ? (flyMode ? 72 : 69) : 65;
+  if (Math.abs(camera.fov - targetFov) > 0.02) {
+    camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 10, dt);
+    camera.updateProjectionMatrix();
+  }
 
   camera.position.copy(playerPos);
   camera.rotation.y = yaw;
   camera.rotation.x = pitch;
 
   const nightFactor = atmosphere.getNightFactor();
-  if (terrainApi) terrainApi.updateWater(dt, elapsed, atmosphere.getSunDir());
+  if (terrainApi) terrainApi.updateWater(visualDt, elapsed, atmosphere.getSunDir());
   if (worldApi) {
     worldApi.updateAmbient(elapsed, playerPos, nightFactor);
-    lodTimer += dt;
+    lodTimer += visualDt;
     if (lodTimer >= 0.2) {
       lodTimer = 0;
       worldApi.updateLod(playerPos);
@@ -920,14 +1412,14 @@ function tick(now) {
 
   const simDone = performance.now();
 
-  hudTimer += dt;
+  hudTimer += visualDt;
   if (hudTimer >= 0.12) {
     hudTimer = 0;
     coordsEl.textContent = `X ${playerPos.x.toFixed(0)} · Z ${playerPos.z.toFixed(0)} · Alt ${playerPos.y.toFixed(1)} m`;
   }
 
   renderer.info.reset();
-  if (usePostBloom) {
+  if (usePostBloom && composer) {
     bloomPass.strength = nightFactor > 0.3 ? 0.56 : 0.26;
     bloomPass.threshold = nightFactor > 0.3 ? 0.72 : 0.9;
     composer.render();
@@ -946,10 +1438,14 @@ function tick(now) {
     });
   }
 
-  perfUiTimer += dt;
+  perfUiTimer += visualDt;
   if (perfUiTimer >= (preset.id === 'cold' ? 0.45 : 0.25)) {
     perfUiTimer = 0;
     updateTelemetryUi(isIdleCooling);
+  }
+
+  if (isSoftwareGl) {
+    afterDraw(scheduleNextFrame);
   }
 }
 
