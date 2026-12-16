@@ -594,7 +594,7 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
     envMapIntensity: 1.5,
     transparent: true,
     opacity: 0.9,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
 
   waterMat.onBeforeCompile = (shader) => {
@@ -736,12 +736,33 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
   waterMesh.add(outerWater);
 
   let waterAnimEnabled = true;
-  function updateWater(dt, elapsed, sunDir) {
+  function updateWater(dt, elapsed, sunDir, camY = Infinity) {
     if (sunDir) waterSunDir.value.copy(sunDir);
+    const desiredSide = camY < terrainMeta.waterLevel + 0.35 ? THREE.DoubleSide : THREE.FrontSide;
+    if (waterMat.side !== desiredSide) {
+      waterMat.side = desiredSide;
+    }
     if (!waterAnimEnabled) return;
     waterNormalTex.offset.x = (waterNormalTex.offset.x + dt * 0.014) % 1;
     waterNormalTex.offset.y = (waterNormalTex.offset.y + dt * 0.009) % 1;
     waterTime.value = elapsed;
+  }
+
+  function updateLod(playerPos, farClip = 1450) {
+    outerWater.visible = farClip > 450;
+    const px = playerPos.x;
+    const pz = playerPos.z;
+    const padDist = farClip + 40;
+    const tiles = terrainMesh.children;
+    for (let i = 0; i < tiles.length; i++) {
+      const tile = tiles[i];
+      const sp = tile.geometry.boundingSphere;
+      if (!sp) continue;
+      const dx = sp.center.x - px;
+      const dz = sp.center.z - pz;
+      const maxD = padDist + sp.radius;
+      tile.visible = dx * dx + dz * dz <= maxD * maxD;
+    }
   }
 
   const terrainTextures = [splatRgbTex, splatRoadTex, detailTex, bumpTex, waterNormalTex];
@@ -790,12 +811,23 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
         tileGeos[i].setIndex(attr);
       }
     }
-    terrainMat.bumpScale = terrainBump ? 0.42 : 0.0;
+    const wantTerrainBump = Boolean(terrainBump && !potatoMode);
+    if (Boolean(terrainMat.bumpMap) !== wantTerrainBump) {
+      terrainMat.bumpMap = wantTerrainBump ? bumpTex : null;
+      terrainMat.needsUpdate = true;
+    }
+    terrainMat.bumpScale = wantTerrainBump ? 0.42 : 0.0;
+
     waterAnimEnabled = Boolean(waterAnimated);
     waterFastUniform.value = waterFast ? 1.0 : 0.0;
     waterPotatoUniform.value = potatoMode ? 1.0 : 0.0;
     waterGlint.value = waterSunGlint ? 1.0 : 0.0;
-    const nrmAmp = waterAnimEnabled && !waterFast && !potatoMode ? 0.55 : 0.0;
+    const useWaterNormal = waterAnimEnabled && !waterFast && !potatoMode;
+    if (Boolean(waterMat.normalMap) !== useWaterNormal) {
+      waterMat.normalMap = useWaterNormal ? waterNormalTex : null;
+      waterMat.needsUpdate = true;
+    }
+    const nrmAmp = useWaterNormal ? 0.55 : 0.0;
     waterMat.normalScale.set(nrmAmp, nrmAmp);
     waterMat.roughness = potatoMode ? 0.85 : waterFast ? 0.28 : waterAnimEnabled ? 0.11 : 0.24;
     waterMat.metalness = potatoMode ? 0.0 : 0.24;
@@ -812,6 +844,7 @@ export async function createTerrainAndWater(renderer, terrainMeta) {
     waterMesh,
     groundAt,
     updateWater,
+    updateLod,
     setWaterShadows,
     setQuality,
     splatRoadImage: splatRoadTex.image,

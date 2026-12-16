@@ -1,6 +1,12 @@
 import * as THREE from 'three';
-import { createElevators } from './elevators.js?v=win2';
-import { createSkyscraperWindows } from './skyscraperWindows.js?v=win2';
+import { createElevators } from './elevators.js?v=opt1';
+import { createSkyscraperWindows } from './skyscraperWindows.js?v=opt1';
+import { createHouseRemodel } from './houseRemodel.js?v=opt1';
+import { createFnafPizzeria } from './fnafPizzeria.js?v=opt1';
+import { createFastfoodStore } from './fastfoodStore.js?v=opt2';
+import { createCasa1Remodel } from './casa1Remodel.js?v=opt4';
+import { createCasa2Remodel } from './casa2Remodel.js?v=opt5';
+import { createCasa3Remodel } from './casa3Remodel.js?v=opt6';
 
 const PALETTE_TEXTURE_SET = new Set([
   'textures/House_0.png',
@@ -1330,6 +1336,243 @@ function extractOriginalStreetlamps(pos, idx) {
   return { cleanIdx: new Uint32Array(kept), lamps };
 }
 
+function nearestZoneLabel(x, z, pois) {
+  if (!pois || pois.length === 0) return 'BoisCounty';
+  let best = 'BoisCounty';
+  let bestD = Infinity;
+  for (let i = 0; i < pois.length; i++) {
+    const p = pois[i];
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d < bestD) {
+      bestD = d;
+      best = p.label;
+    }
+  }
+  return best;
+}
+
+function buildBuildingCatalog(manifest, geomBuf) {
+  const rawByType = { House_1: [], House_2: [], House_0: [] };
+  for (const b of manifest.batches) {
+    if (!rawByType[b.matName]) continue;
+    const pos = new Float32Array(geomBuf, b.posOffset, b.vertices * 3);
+    const idx = new Uint32Array(geomBuf, b.idxOffset, b.indices);
+    const vc = b.vertices;
+    const parent = new Int32Array(vc);
+    for (let i = 0; i < vc; i++) parent[i] = i;
+    const find = (x) => {
+      while (parent[x] !== x) {
+        parent[x] = parent[parent[x]];
+        x = parent[x];
+      }
+      return x;
+    };
+    const unite = (a, c) => {
+      a = find(a);
+      c = find(c);
+      if (a !== c) parent[a] = c;
+    };
+    const vmap = new Map();
+    for (let v = 0; v < vc; v++) {
+      const k = `${Math.round(pos[v * 3] * 10)},${Math.round(pos[v * 3 + 1] * 10)},${Math.round(pos[v * 3 + 2] * 10)}`;
+      const prev = vmap.get(k);
+      if (prev !== undefined) unite(v, prev);
+      else vmap.set(k, v);
+    }
+    for (let i = 0; i < idx.length; i += 3) {
+      unite(idx[i], idx[i + 1]);
+      unite(idx[i], idx[i + 2]);
+    }
+    const comps = new Map();
+    for (let v = 0; v < vc; v++) {
+      const r = find(v);
+      let c = comps.get(r);
+      if (!c) {
+        c = { minX: 1e9, maxX: -1e9, minY: 1e9, maxY: -1e9, minZ: 1e9, maxZ: -1e9 };
+        comps.set(r, c);
+      }
+      const x = pos[v * 3];
+      const y = pos[v * 3 + 1];
+      const z = pos[v * 3 + 2];
+      if (x < c.minX) c.minX = x;
+      if (x > c.maxX) c.maxX = x;
+      if (y < c.minY) c.minY = y;
+      if (y > c.maxY) c.maxY = y;
+      if (z < c.minZ) c.minZ = z;
+      if (z > c.maxZ) c.maxZ = z;
+    }
+    for (const c of comps.values()) {
+      if (c.maxX - c.minX < 4 || c.maxZ - c.minZ < 4 || c.maxY - c.minY < 2.2) continue;
+      rawByType[b.matName].push(c);
+    }
+  }
+
+  const catalog = [
+    {
+      id: 'remodel_boismart',
+      name: 'BoisMarket & Bistró (Tienda 24H)',
+      category: 'remodel',
+      badge: 'Remodelado',
+      zone: 'Big City',
+      cx: 76.5,
+      cz: 18.8,
+      spawnX: 76.0,
+      spawnZ: -1.5,
+      spawnY: 4.57,
+      yaw: Math.PI,
+      sizeLabel: '32×18m · Comercial',
+    },
+    {
+      id: 'remodel_fnaf',
+      name: "Freddy's Pizzeria (FNaF)",
+      category: 'remodel',
+      badge: 'Remodelado',
+      zone: 'Big City',
+      cx: 48.8,
+      cz: -94.7,
+      spawnX: 20.5,
+      spawnZ: -99.0,
+      spawnY: 4.5,
+      yaw: -Math.PI * 0.5,
+      sizeLabel: '45×34m · Pizzería',
+    },
+    {
+      id: 'remodel_casa_piloto',
+      name: 'Casa Piloto (Amueblada)',
+      category: 'remodel',
+      badge: 'Remodelado',
+      zone: 'Big City',
+      cx: -92.0,
+      cz: 89.8,
+      spawnX: -94.0,
+      spawnZ: 80.5,
+      spawnY: 4.52,
+      yaw: Math.PI,
+      sizeLabel: '19×9m · Casa 1 piso',
+    },
+    {
+      id: 'remodel_casa_1',
+      name: 'Casa #1 (Residencia Moderna)',
+      category: 'remodel',
+      badge: 'Remodelado',
+      zone: 'Trailers',
+      cx: -406.9,
+      cz: -82.6,
+      spawnX: -416.2,
+      spawnZ: -80.6,
+      spawnY: 4.50,
+      yaw: -Math.PI * 0.5,
+      sizeLabel: '9×19m · Casa 1 piso',
+    },
+    {
+      id: 'remodel_casa_2',
+      name: 'Casa #2 (Villa Nórdica)',
+      category: 'remodel',
+      badge: 'Remodelado',
+      zone: 'Trailers',
+      cx: -391.5,
+      cz: -82.8,
+      spawnX: -381.8,
+      spawnZ: -84.9,
+      spawnY: 4.50,
+      yaw: Math.PI * 0.5,
+      sizeLabel: '9×19m · Casa 1 piso',
+    },
+    {
+      id: 'remodel_casa_3',
+      name: 'Casa #3 (Loft Industrial)',
+      category: 'remodel',
+      badge: 'Remodelado',
+      zone: 'Trailers',
+      cx: -411.9,
+      cz: -48.8,
+      spawnX: -421.2,
+      spawnZ: -46.7,
+      spawnY: 4.57,
+      yaw: -Math.PI * 0.5,
+      sizeLabel: '9×19m · Casa 1 piso',
+    },
+  ];
+
+  const basePois = (manifest.pois || []).filter(
+    (p) => p.label !== 'BoisMarket' && p.label !== 'Casa Piloto' && p.label !== "Freddy's Pizzeria"
+  );
+
+  let smallIdx = 4;
+  let blockIdx = 1;
+
+  for (const matName of ['House_1', 'House_2', 'House_0']) {
+    const merged = [];
+    for (const c of rawByType[matName]) {
+      const cx = (c.minX + c.maxX) * 0.5;
+      const cz = (c.minZ + c.maxZ) * 0.5;
+      const target = merged.find((g) => {
+        const gcx = (g.minX + g.maxX) * 0.5;
+        const gcz = (g.minZ + g.maxZ) * 0.5;
+        return (
+          Math.hypot(gcx - cx, gcz - cz) < 8 ||
+          !(
+            c.maxX < g.minX - 1.5 ||
+            c.minX > g.maxX + 1.5 ||
+            c.maxZ < g.minZ - 1.5 ||
+            c.minZ > g.maxZ + 1.5
+          )
+        );
+      });
+      if (!target) {
+        merged.push({ ...c });
+      } else {
+        target.minX = Math.min(target.minX, c.minX);
+        target.maxX = Math.max(target.maxX, c.maxX);
+        target.minY = Math.min(target.minY, c.minY);
+        target.maxY = Math.max(target.maxY, c.maxY);
+        target.minZ = Math.min(target.minZ, c.minZ);
+        target.maxZ = Math.max(target.maxZ, c.maxZ);
+      }
+    }
+
+    merged.sort((a, b) => a.minX + a.minZ - (b.minX + b.minZ));
+
+    for (const g of merged) {
+      const cx = (g.minX + g.maxX) * 0.5;
+      const cz = (g.minZ + g.maxZ) * 0.5;
+      // Skip Casa Piloto, Casa #1, Casa #2, and Casa #3 since they are already listed as remodeled landmarks
+      if (matName === 'House_2' && Math.hypot(cx - -92.0, cz - 89.8) < 8) continue;
+      if (matName === 'House_1' && Math.hypot(cx - -406.9, cz - -82.6) < 8) continue;
+      if (matName === 'House_1' && Math.hypot(cx - -391.5, cz - -82.8) < 8) continue;
+      if (matName === 'House_1' && Math.hypot(cx - -411.9, cz - -48.8) < 8) continue;
+
+      const w = g.maxX - g.minX;
+      const d = g.maxZ - g.minZ;
+      const h = g.maxY - g.minY;
+      const zone = nearestZoneLabel(cx, cz, basePois);
+      const isLarge = matName === 'House_0';
+      const floors = Math.max(1, Math.round(h / 3.6));
+      const pad = 5.5;
+      // Stand outside the shorter/front side facing directly toward building center
+      const spawnX = w >= d ? cx : g.minX - pad;
+      const spawnZ = w >= d ? g.minZ - pad : cz;
+
+      catalog.push({
+        id: `${matName}_${Math.round(cx)}_${Math.round(cz)}`,
+        name: isLarge ? `Edificio Residencial #${blockIdx++}` : `Casa #${smallIdx++}`,
+        category: isLarge ? 'building' : 'house',
+        badge: isLarge ? `${floors} Pisos` : '1 Piso',
+        zone,
+        cx: Number(cx.toFixed(1)),
+        cz: Number(cz.toFixed(1)),
+        spawnX: Number(spawnX.toFixed(1)),
+        spawnZ: Number(spawnZ.toFixed(1)),
+        spawnY: Number((g.minY + 1.0).toFixed(2)),
+        yaw: Math.atan2(-(cx - spawnX), -(cz - spawnZ)),
+        sizeLabel: `${Math.round(w)}×${Math.round(d)}m · ${isLarge ? `${floors} pisos` : 'Casa'}`,
+      });
+    }
+  }
+
+  return catalog;
+}
+
 export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const texLoader = new THREE.TextureLoader();
@@ -1577,6 +1820,10 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
       builtMaterials.set(matId, built);
       worldMaterialRecords.push({
         mat: built,
+        normalMap: built.normalMap || null,
+        roughnessMap: built.roughnessMap || null,
+        metalnessMap: built.metalnessMap || null,
+        bumpMap: built.bumpMap || null,
         normalScaleX: built.normalScale ? built.normalScale.x : 0,
         normalScaleY: built.normalScale ? built.normalScale.y : 0,
         bumpScale: built.bumpScale || 0,
@@ -1594,6 +1841,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
   const ladders = [];
   const cullableProps = [];
   const cullableBuildings = [];
+  const cullableRoads = [];
   const skyscraperBatches = [];
 
   for (const b of manifest.batches) {
@@ -1683,13 +1931,18 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
           cz: sphere.center.z,
           radius: sphere.radius,
         });
-      } else if (sphere.radius < 180 && b.matName !== 'SPW_Urban_Road') {
-        cullableBuildings.push({
+      } else if (sphere.radius < 180) {
+        const entry = {
           mesh,
           cx: sphere.center.x,
           cz: sphere.center.z,
           radius: sphere.radius,
-        });
+        };
+        if (b.matName === 'SPW_Urban_Road') {
+          cullableRoads.push(entry);
+        } else {
+          cullableBuildings.push(entry);
+        }
       }
     }
 
@@ -1794,7 +2047,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     }
   }
 
-  const elevatorsApi = createElevators(renderer);
+  const elevatorsApi = createElevators(renderer, cullableBuildings);
   structuresGroup.add(elevatorsApi.group);
 
   const skyscraperWindowsApi = createSkyscraperWindows(
@@ -1803,6 +2056,56 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     cullableBuildings
   );
   structuresGroup.add(skyscraperWindowsApi.group);
+
+  const houseRemodelApi = createHouseRemodel(
+    renderer,
+    collider,
+    surfaceIndex,
+    cullableBuildings
+  );
+  structuresGroup.add(houseRemodelApi.group);
+
+  const fnafPizzeriaApi = createFnafPizzeria(
+    renderer,
+    collider,
+    surfaceIndex,
+    cullableBuildings
+  );
+  structuresGroup.add(fnafPizzeriaApi.group);
+
+  const fastfoodStoreApi = createFastfoodStore(
+    renderer,
+    collider,
+    surfaceIndex,
+    cullableBuildings
+  );
+  structuresGroup.add(fastfoodStoreApi.group);
+
+  const casa1RemodelApi = createCasa1Remodel(
+    renderer,
+    collider,
+    surfaceIndex,
+    cullableBuildings
+  );
+  structuresGroup.add(casa1RemodelApi.group);
+
+  const casa2RemodelApi = createCasa2Remodel(
+    renderer,
+    collider,
+    surfaceIndex,
+    cullableBuildings
+  );
+  structuresGroup.add(casa2RemodelApi.group);
+
+  const casa3RemodelApi = createCasa3Remodel(
+    renderer,
+    collider,
+    surfaceIndex,
+    cullableBuildings
+  );
+  structuresGroup.add(casa3RemodelApi.group);
+
+  const buildingCatalog = buildBuildingCatalog(manifest, geomBuf);
 
   // Build 6,982 instanced pine trees with bark & pine needle PBR maps
   const treeCount = manifest.treesTotal;
@@ -1863,6 +2166,10 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
   worldMaterialRecords.push(
     {
       mat: trunkMat,
+      normalMap: trunkMat.normalMap || null,
+      roughnessMap: null,
+      metalnessMap: null,
+      bumpMap: null,
       normalScaleX: trunkMat.normalScale.x,
       normalScaleY: trunkMat.normalScale.y,
       bumpScale: 0,
@@ -1870,6 +2177,10 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     },
     {
       mat: canopyMat,
+      normalMap: canopyMat.normalMap || null,
+      roughnessMap: null,
+      metalnessMap: null,
+      bumpMap: null,
       normalScaleX: canopyMat.normalScale.x,
       normalScaleY: canopyMat.normalScale.y,
       bumpScale: 0,
@@ -2341,6 +2652,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
   let treeWindEnabled = true;
   let propMaxDist = 780;
   let buildingMaxDist = 1600;
+  let roadMaxDist = 1720;
   let grassDensity = 0.25;
   let activeBirdsCount = 20;
   let firefliesEnabled = false;
@@ -2376,14 +2688,26 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
 
     for (let i = 0; i < cullableProps.length; i++) {
       const pr = cullableProps[i];
-      const dist = Math.hypot(pr.cx - px, pr.cz - pz) - pr.radius;
-      pr.mesh.visible = dist <= propMaxDist;
+      const dx = pr.cx - px;
+      const dz = pr.cz - pz;
+      const maxD = propMaxDist + pr.radius;
+      pr.mesh.visible = dx * dx + dz * dz <= maxD * maxD;
     }
 
     for (let i = 0; i < cullableBuildings.length; i++) {
       const bl = cullableBuildings[i];
-      const dist = Math.hypot(bl.cx - px, bl.cz - pz) - bl.radius;
-      bl.mesh.visible = dist <= buildingMaxDist;
+      const dx = bl.cx - px;
+      const dz = bl.cz - pz;
+      const maxD = buildingMaxDist + bl.radius;
+      bl.mesh.visible = dx * dx + dz * dz <= maxD * maxD;
+    }
+
+    for (let i = 0; i < cullableRoads.length; i++) {
+      const rd = cullableRoads[i];
+      const dx = rd.cx - px;
+      const dz = rd.cz - pz;
+      const maxD = roadMaxDist + rd.radius;
+      rd.mesh.visible = dx * dx + dz * dz <= maxD * maxD;
     }
 
     if (grassDensity > 0) {
@@ -2438,8 +2762,8 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     }
   }
 
-  let currentPbrMaps = true;
-  let currentPotatoMode = false;
+  let currentPbrMaps = null;
+  let currentPotatoMode = null;
   let currentWorldAniso = maxAniso;
 
   function setQuality(preset) {
@@ -2451,6 +2775,7 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     treeWindEnabled = preset.treeWind !== false;
     propMaxDist = preset.propMaxDist ?? 780;
     buildingMaxDist = preset.buildingMaxDist ?? 1600;
+    roadMaxDist = Math.max(buildingMaxDist + 120, (preset.farClip ?? 1450) + 120);
     const isPotato = Boolean(preset.potatoMode);
     triActiveUniform.value = isPotato ? -1.0 : preset.triplanarDetail === false ? 0.0 : 1.0;
 
@@ -2474,6 +2799,11 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
       for (let i = 0; i < worldMaterialRecords.length; i++) {
         const rec = worldMaterialRecords[i];
         const m = rec.mat;
+        const hadExtras = Boolean(m.normalMap || m.bumpMap || m.roughnessMap || m.metalnessMap);
+        m.normalMap = usePbrMaps ? rec.normalMap : null;
+        m.roughnessMap = usePbrMaps ? rec.roughnessMap : null;
+        m.metalnessMap = usePbrMaps ? rec.metalnessMap : null;
+        m.bumpMap = usePbrMaps ? rec.bumpMap : null;
         if (m.normalScale) {
           m.normalScale.set(
             usePbrMaps ? rec.normalScaleX : 0,
@@ -2482,8 +2812,23 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
         }
         m.bumpScale = usePbrMaps ? rec.bumpScale : 0;
         m.envMapIntensity = usePbrMaps ? rec.envMapIntensity : 0.0;
+        const hasExtras = Boolean(m.normalMap || m.bumpMap || m.roughnessMap || m.metalnessMap);
+        if (hasExtras !== hadExtras) {
+          m.needsUpdate = true;
+        }
       }
-      skyscraperWindowsApi.setQuality(isPotato);
+      skyscraperWindowsApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
+      elevatorsApi.setAllowLights(!isPotato);
+      houseRemodelApi.setAllowLights(!isPotato);
+      fnafPizzeriaApi.setAllowLights(!isPotato);
+      fastfoodStoreApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
+      fastfoodStoreApi.setAllowLights(!isPotato);
+      casa1RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
+      casa1RemodelApi.setAllowLights(!isPotato);
+      casa2RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
+      casa2RemodelApi.setAllowLights(!isPotato);
+      casa3RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
+      casa3RemodelApi.setAllowLights(!isPotato);
     }
 
     grassDensity = preset.grassDensity ?? 0;
@@ -2547,7 +2892,14 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     ambientGroup,
     streetlamps,
     ladders,
+    buildingCatalog,
     elevators: elevatorsApi,
+    houseRemodel: houseRemodelApi,
+    fnafPizzeria: fnafPizzeriaApi,
+    fastfoodStore: fastfoodStoreApi,
+    casa1Remodel: casa1RemodelApi,
+    casa2Remodel: casa2RemodelApi,
+    casa3Remodel: casa3RemodelApi,
     sampleSurfaceAt,
     sampleFootSurfaceAt,
     findNearbyLadder,
@@ -2555,6 +2907,12 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
       collider.resolveHorizontal(pos, footY, radius, structuresGroup.visible, treesGroup.visible);
       if (structuresGroup.visible) {
         elevatorsApi.resolveCollisions(pos, footY, radius);
+        houseRemodelApi.resolveCollisions(pos, footY, radius);
+        fnafPizzeriaApi.resolveCollisions(pos, footY, radius);
+        fastfoodStoreApi.resolveCollisions(pos, footY, radius);
+        casa1RemodelApi.resolveCollisions(pos, footY, radius);
+        casa2RemodelApi.resolveCollisions(pos, footY, radius);
+        casa3RemodelApi.resolveCollisions(pos, footY, radius);
       }
     },
     sampleCeilingAt: (x, z, footY) => {

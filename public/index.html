@@ -95,7 +95,7 @@
       background: #ff5c6c;
       box-shadow: 0 0 8px rgba(255, 92, 108, 0.8);
     }
-    #btn-perf {
+    #btn-perf, #btn-houses {
       padding: 3px 8px;
       font-size: 11px;
     }
@@ -295,6 +295,200 @@
       background: #1b6548;
       border-color: #54e0a3;
       color: #ffffff;
+    }
+    #door-hud {
+      position: fixed;
+      top: 58px;
+      left: 14px;
+      padding: 7px 12px;
+      background: rgba(11, 19, 30, 0.92);
+      border: 1px solid rgba(116, 168, 208, 0.48);
+      border-radius: 9px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+      color: #dff0fc;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 11;
+    }
+    #door-hud.hidden {
+      display: none;
+    }
+    #houses-panel {
+      position: fixed;
+      top: 58px;
+      left: 14px;
+      width: 328px;
+      max-height: min(540px, calc(100vh - 150px));
+      padding: 11px 12px;
+      background: rgba(11, 19, 30, 0.93);
+      border: 1px solid rgba(116, 168, 208, 0.45);
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.44);
+      z-index: 13;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+    #houses-panel.hidden {
+      display: none;
+    }
+    #houses-panel:not(.hidden) ~ #elev-hud,
+    #houses-panel:not(.hidden) ~ #door-hud {
+      left: 354px;
+    }
+    .houses-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .houses-title {
+      font-weight: 700;
+      color: #ffffff;
+      font-size: 13px;
+    }
+    .houses-head-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #houses-count {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #9ed4ff;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(30, 88, 134, 0.45);
+      border: 1px solid rgba(102, 178, 238, 0.35);
+    }
+    #houses-close {
+      padding: 2px 7px;
+      font-size: 11px;
+      line-height: 1.2;
+    }
+    #houses-search {
+      width: 100%;
+      padding: 6px 9px;
+      border-radius: 7px;
+      border: 1px solid rgba(102, 146, 184, 0.42);
+      background: rgba(18, 32, 48, 0.92);
+      color: #edf4fa;
+      font: inherit;
+      font-size: 12px;
+      outline: none;
+    }
+    #houses-search:focus {
+      border-color: #6ec3ff;
+    }
+    #houses-search::placeholder {
+      color: #7ea0bc;
+    }
+    .houses-tabs {
+      display: flex;
+      gap: 4px;
+    }
+    .houses-tabs .btn {
+      flex: 1;
+      padding: 4px 5px;
+      font-size: 11px;
+      text-align: center;
+    }
+    #houses-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-right: 2px;
+      min-height: 120px;
+    }
+    #houses-list::-webkit-scrollbar {
+      width: 6px;
+    }
+    #houses-list::-webkit-scrollbar-thumb {
+      background: rgba(116, 152, 184, 0.4);
+      border-radius: 999px;
+    }
+    .house-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(20, 35, 52, 0.78);
+      border: 1px solid rgba(92, 130, 162, 0.28);
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      color: inherit;
+      font: inherit;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .house-item:hover {
+      background: rgba(31, 56, 82, 0.92);
+      border-color: #6ab2e8;
+    }
+    .house-item.is-remodel {
+      background: rgba(20, 56, 62, 0.72);
+      border-color: rgba(76, 217, 140, 0.48);
+    }
+    .house-item.is-remodel:hover {
+      background: rgba(26, 74, 80, 0.92);
+      border-color: #68ebb0;
+    }
+    .house-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .house-name {
+      font-weight: 600;
+      color: #f4f9fd;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .house-meta {
+      font-size: 11px;
+      color: #9ab9d1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .house-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .house-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(36, 78, 114, 0.65);
+      color: #9ed4ff;
+    }
+    .house-item.is-remodel .house-badge {
+      background: rgba(38, 128, 86, 0.55);
+      color: #8af0b8;
+    }
+    .house-go {
+      font-size: 11px;
+      font-weight: 600;
+      color: #7cc8ff;
+    }
+    .houses-empty {
+      text-align: center;
+      padding: 18px 8px;
+      color: #8aa8c2;
+      font-size: 12px;
     }
     #dock-wrap {
       position: fixed;
@@ -570,6 +764,9 @@
     @media (max-width: 720px) {
       #hud-top { top: 10px; left: 10px; right: 10px; justify-content: space-between; gap: 6px; padding: 7px 10px; flex-wrap: wrap; }
       #coords { font-size: 11px; }
+      #houses-panel { top: 64px; left: 10px; width: calc(100vw - 20px); max-height: 54vh; }
+      #houses-panel:not(.hidden) ~ #elev-hud,
+      #houses-panel:not(.hidden) ~ #door-hud { left: 10px; top: auto; bottom: 80px; }
       #elev-hud { top: 64px; left: 10px; width: calc(100vw - 150px); }
       #minimap-wrap { top: 64px; right: 10px; width: 128px; }
       .minimap-ring { width: 128px; height: 128px; }
@@ -587,8 +784,27 @@
     <span id="mode-badge">Caminar</span>
     <span class="sep"></span>
     <span id="hud-fps"><span id="hud-fps-dot"></span><span id="hud-fps-text">-- FPS</span></span>
+    <button id="btn-houses" class="btn" type="button">Casas (H)</button>
     <button id="btn-perf" class="btn active" type="button">Telemetría (T)</button>
   </div>
+
+  <aside id="houses-panel" class="hidden" aria-label="Directorio de casas y edificios remodelados">
+    <div class="houses-head">
+      <span class="houses-title">Casas y Remodelados</span>
+      <div class="houses-head-right">
+        <span id="houses-count">0</span>
+        <button id="houses-close" class="btn" type="button" title="Cerrar (H)">✕</button>
+      </div>
+    </div>
+    <input id="houses-search" type="search" placeholder="Buscar zona, edificio o coord (ej. Big City)..." autocomplete="off">
+    <div class="houses-tabs" id="houses-tabs">
+      <button class="btn active" data-hfilter="all" type="button">Todos</button>
+      <button class="btn" data-hfilter="remodel" type="button">Remodelados</button>
+      <button class="btn" data-hfilter="house" type="button">Casas</button>
+      <button class="btn" data-hfilter="building" type="button">Edificios</button>
+    </div>
+    <div id="houses-list"></div>
+  </aside>
 
   <div id="elev-hud" class="hidden" aria-label="Control de ascensor">
     <div class="elev-head">
@@ -598,6 +814,8 @@
     <div id="elev-hint">Presiona E para usar el ascensor</div>
     <div id="elev-floors"></div>
   </div>
+
+  <div id="door-hud" class="hidden">Puerta · [E] Abrir</div>
 
   <div id="minimap-wrap" aria-label="Mini-mapa interactivo">
     <div class="minimap-ring">
@@ -657,7 +875,7 @@
   </aside>
 
   <div id="dock-wrap">
-    <button id="dock-toggle" type="button">Panel (H) ▼</button>
+    <button id="dock-toggle" type="button">Controles (B) ▼</button>
     <div id="dock">
       <div class="dock-row">
         <div class="group">
@@ -707,7 +925,8 @@
         <span><kbd>V</kbd> Vuelo libre</span>
         <span><kbd>M</kbd> Mouse / Arrastrar</span>
         <span><kbd>T</kbd> Telemetría</span>
-        <span><kbd>H</kbd> Ocultar panel</span>
+        <span><kbd>H</kbd> Casas y edificios</span>
+        <span><kbd>B</kbd> Controles</span>
       </div>
       <div class="progress-wrap">
         <div class="progress-track"><div id="load-bar-fill"></div></div>
@@ -720,6 +939,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/main.js?v=win2"></script>
+  <script type="module" src="/js/main.js?v=opt6"></script>
 </body>
 </html>

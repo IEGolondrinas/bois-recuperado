@@ -3,14 +3,14 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createTerrainAndWater } from './terrain.js?v=win2';
-import { createWorld } from './world.js?v=win2';
-import { createSkyAndLighting } from './atmosphere.js?v=win2';
-import { createNightLights } from './nightlights.js?v=win2';
-import { createWeatherSystem } from './weather.js?v=win2';
-import { createMinimap } from './minimap.js?v=win2';
-import { ELEVATOR_BANKS } from './elevators.js?v=win2';
-import { QUALITY_PRESETS, createTelemetrySystem } from './telemetry.js?v=win2';
+import { createTerrainAndWater } from './terrain.js?v=opt1';
+import { createWorld } from './world.js?v=opt6';
+import { createSkyAndLighting } from './atmosphere.js?v=opt1';
+import { createNightLights } from './nightlights.js?v=opt1';
+import { createWeatherSystem } from './weather.js?v=opt1';
+import { createMinimap } from './minimap.js?v=opt1';
+import { ELEVATOR_BANKS } from './elevators.js?v=opt1';
+import { QUALITY_PRESETS, createTelemetrySystem } from './telemetry.js?v=opt1';
 
 const view = document.getElementById('view');
 const coordsEl = document.getElementById('coords');
@@ -61,6 +61,15 @@ const elevTitleEl = document.getElementById('elev-title');
 const elevFloorBadgeEl = document.getElementById('elev-floor-badge');
 const elevHintEl = document.getElementById('elev-hint');
 const elevFloorsEl = document.getElementById('elev-floors');
+const doorHudEl = document.getElementById('door-hud');
+
+const btnHouses = document.getElementById('btn-houses');
+const housesPanel = document.getElementById('houses-panel');
+const housesCountEl = document.getElementById('houses-count');
+const housesCloseBtn = document.getElementById('houses-close');
+const housesSearchEl = document.getElementById('houses-search');
+const housesTabButtons = document.querySelectorAll('[data-hfilter]');
+const housesListEl = document.getElementById('houses-list');
 
 // Probe WebGL renderer string prior to context creation so software GL skips MSAA
 function probeGpuString() {
@@ -253,16 +262,23 @@ function applyQualityPreset(key, { resetCap = true, fromAuto = false } = {}) {
     worldApi.setQuality(p);
     worldApi.updateLod(playerPos);
   }
-  if (terrainApi) terrainApi.setQuality(p);
+  if (terrainApi) {
+    terrainApi.setQuality(p);
+    terrainApi.updateLod?.(playerPos, p.farClip);
+  }
   if (nightApi) {
     nightApi.setAllowShadows(p.nightShadows);
-    const maxNightLights = p.id === 'ultra' ? 8 : p.id === 'balanced' ? 6 : p.id === 'eco' ? 3 : 0;
+    const maxNightLights = p.id === 'ultra' ? 8 : p.id === 'balanced' ? 4 : p.id === 'eco' ? 2 : 0;
     nightApi.setMaxLights(maxNightLights);
+    nightApi.setQuality?.(p);
   }
   if (weatherApi) weatherApi.setDensity(p.weatherDensity ?? 0.72, Boolean(p.weatherSplashes));
 
   telemetry.setConfig({ preset: currentPresetKey, cap: fpsCap, auto: autoAdapt });
-  if (!fromAuto) telemetry.resetAutoAdaptTimer();
+  if (worldReady && !isSoftwareGl) {
+    renderer.compile(scene, camera);
+  }
+  if (!fromAuto || worldReady) telemetry.resetAutoAdaptTimer();
   updatePerfControlsUi();
   savePerfPrefs();
 }
@@ -430,10 +446,16 @@ function teleportToPoi(poi) {
   playerVel.set(0, 0, 0);
   coyoteTimer = 0;
   jumpBufferTimer = 0;
-  // Look toward island center when spawning on outer districts, or north in Big City
+  // Look toward island center when spawning on outer districts, north in Big City, or south at Casa Piloto
   if (poi.label === 'Big City') {
     yaw = 0;
     pitch = 0.04;
+  } else if (poi.label === 'Casa Piloto' || poi.label === 'BoisMarket') {
+    yaw = Math.PI;
+    pitch = -0.02;
+  } else if (poi.label === "Freddy's Pizzeria") {
+    yaw = -Math.PI * 0.5;
+    pitch = -0.02;
   } else {
     yaw = Math.atan2(-spawnX, -spawnZ) + Math.PI;
     pitch = -0.08;
@@ -441,6 +463,7 @@ function teleportToPoi(poi) {
   isGrounded = !flyMode;
   updateModeUi();
   if (worldApi) worldApi.updateLod(playerPos);
+  if (terrainApi) terrainApi.updateLod?.(playerPos, QUALITY_PRESETS[currentPresetKey].farClip);
   if (minimapApi) minimapApi.forceRedraw();
 }
 
@@ -469,7 +492,131 @@ function teleportToCoords(wx, wz) {
   isGrounded = !flyMode;
   updateModeUi();
   if (worldApi) worldApi.updateLod(playerPos);
+  if (terrainApi) terrainApi.updateLod?.(playerPos, QUALITY_PRESETS[currentPresetKey].farClip);
   if (minimapApi) minimapApi.forceRedraw();
+}
+
+function teleportToBuilding(entry) {
+  if (!worldReady || !entry) return;
+  activeLadder = null;
+  ladderCooldown = 0;
+  nearLadder = false;
+  const approxY = Math.max(entry.spawnY || 0, terrainApi.groundAt(entry.spawnX, entry.spawnZ));
+  const surfaceY = Math.max(
+    manifestData.terrain.waterLevel - 0.35,
+    worldApi.sampleSurfaceAt(entry.spawnX, entry.spawnZ, approxY + 4.5)
+  );
+  playerPos.set(entry.spawnX, surfaceY + (flyMode ? 12 : 1.72), entry.spawnZ);
+  if (!flyMode) {
+    worldApi.resolveCollisions(playerPos, surfaceY, 0.38);
+    const cleanGround = Math.max(
+      manifestData.terrain.waterLevel - 0.35,
+      worldApi.sampleSurfaceAt(playerPos.x, playerPos.z, surfaceY + 1.0)
+    );
+    playerPos.y = cleanGround + 1.72;
+  }
+  playerVel.set(0, 0, 0);
+  coyoteTimer = 0;
+  jumpBufferTimer = 0;
+  yaw = entry.yaw ?? 0;
+  pitch = -0.04;
+  isGrounded = !flyMode;
+  poiListEl.querySelectorAll('.poi-btn').forEach((b) => b.classList.remove('active'));
+  if (minimapApi) minimapApi.setActivePoi(-1);
+  updateModeUi();
+  if (worldApi) worldApi.updateLod(playerPos);
+  if (terrainApi) terrainApi.updateLod?.(playerPos, QUALITY_PRESETS[currentPresetKey].farClip);
+  if (minimapApi) minimapApi.forceRedraw();
+}
+
+let housesFilter = 'all';
+let housesQuery = '';
+
+function renderHousesPanel() {
+  if (!worldApi?.buildingCatalog) return;
+  const q = housesQuery.trim().toLowerCase();
+  const filtered = [];
+  for (let i = 0; i < worldApi.buildingCatalog.length; i++) {
+    const item = worldApi.buildingCatalog[i];
+    if (housesFilter !== 'all' && item.category !== housesFilter) continue;
+    if (q) {
+      const hay = `${item.name} ${item.zone} ${item.sizeLabel} ${item.badge} ${item.cx} ${item.cz}`.toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    const dist = Math.hypot(item.cx - playerPos.x, item.cz - playerPos.z);
+    filtered.push({ item, dist });
+  }
+
+  filtered.sort((a, b) => {
+    const ar = a.item.category === 'remodel' ? 0 : 1;
+    const br = b.item.category === 'remodel' ? 0 : 1;
+    if (ar !== br) return ar - br;
+    return a.dist - b.dist;
+  });
+
+  housesCountEl.textContent = `${filtered.length}`;
+  housesListEl.innerHTML = '';
+
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'houses-empty';
+    empty.textContent = 'Sin coincidencias con ese filtro.';
+    housesListEl.appendChild(empty);
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < filtered.length; i++) {
+    const { item, dist } = filtered[i];
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = `house-item${item.category === 'remodel' ? ' is-remodel' : ''}`;
+
+    const main = document.createElement('div');
+    main.className = 'house-main';
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'house-name';
+    nameEl.textContent = item.name;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'house-meta';
+    metaEl.textContent = `${item.zone} · X ${item.cx.toFixed(0)}, Z ${item.cz.toFixed(0)} · ${Math.round(dist)}m`;
+
+    main.append(nameEl, metaEl);
+
+    const right = document.createElement('div');
+    right.className = 'house-right';
+
+    const badgeEl = document.createElement('span');
+    badgeEl.className = 'house-badge';
+    badgeEl.textContent = item.badge;
+
+    const goEl = document.createElement('span');
+    goEl.className = 'house-go';
+    goEl.textContent = 'Ir →';
+
+    right.append(badgeEl, goEl);
+    row.append(main, right);
+    row.addEventListener('click', () => {
+      markActive();
+      teleportToBuilding(item);
+      renderHousesPanel();
+    });
+    frag.appendChild(row);
+  }
+  housesListEl.appendChild(frag);
+}
+
+function toggleHousesPanel(forceState) {
+  const willOpen = typeof forceState === 'boolean' ? forceState : housesPanel.classList.contains('hidden');
+  housesPanel.classList.toggle('hidden', !willOpen);
+  btnHouses.classList.toggle('active', willOpen);
+  if (willOpen) {
+    clearKeys();
+    if (document.pointerLockElement) document.exitPointerLock?.();
+    renderHousesPanel();
+  }
 }
 
 function buildPoiButtons(pois) {
@@ -499,6 +646,11 @@ async function initWorld() {
       throw new Error(`No se pudo cargar /map/manifest.json (${manifestRes.status})`);
     }
     manifestData = await manifestRes.json();
+    manifestData.pois.splice(1, 0,
+      { label: 'BoisMarket', x: 76.0, y: 4.57, z: -2.0 },
+      { label: 'Casa Piloto', x: -94.0, y: 4.52, z: 80.5 },
+      { label: "Freddy's Pizzeria", x: 20.5, y: 4.50, z: -99.0 }
+    );
     buildPoiButtons(manifestData.pois);
 
     setProgress(38, 'Construyendo terreno 513×513 y océano...');
@@ -563,6 +715,7 @@ async function initWorld() {
         minimapApi.setActivePoi(-1);
         updateModeUi();
         if (worldApi) worldApi.updateLod(playerPos);
+        if (terrainApi) terrainApi.updateLod?.(playerPos, QUALITY_PRESETS[currentPresetKey].farClip);
         if (minimapApi) minimapApi.forceRedraw();
       },
       onSelectPoint: (wx, wz) => {
@@ -587,6 +740,7 @@ async function initWorld() {
     }
 
     worldReady = true;
+    renderHousesPanel();
     telemetry.resetAutoAdaptTimer();
     setProgress(100, `${manifestData.objectsTotal.toLocaleString('es')} estructuras y ${manifestData.treesTotal.toLocaleString('es')} árboles listos.`);
     btnFps.disabled = false;
@@ -623,6 +777,13 @@ window.addEventListener('resize', () => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (document.activeElement === housesSearchEl) {
+    if (e.code === 'Escape') {
+      housesSearchEl.blur();
+    }
+    return;
+  }
+
   const modalOpen = !startModal.classList.contains('hidden');
   if (modalOpen) {
     if (e.code === 'Enter' && worldReady && document.activeElement !== btnDrag) {
@@ -668,15 +829,25 @@ window.addEventListener('keydown', (e) => {
       showPerfToast('Control: Modo FPS (Mouse)');
     }
   } else if (e.code === 'KeyH') {
+    toggleHousesPanel();
+  } else if (e.code === 'KeyB') {
     dockWrap.classList.toggle('collapsed');
     dockToggle.textContent = dockWrap.classList.contains('collapsed')
-      ? 'Panel (H) ▲'
-      : 'Panel (H) ▼';
-  } else if (e.code === 'KeyE' && !e.repeat && !flyMode && worldReady && worldApi?.elevators) {
-    if (!worldApi.elevators.callNearest()) {
-      worldApi.elevators.expressRide();
+      ? 'Controles (B) ▲'
+      : 'Controles (B) ▼';
+  } else if (e.code === 'KeyE' && !e.repeat && !flyMode && worldReady) {
+    if (worldApi?.elevators && (worldApi.elevators.callNearest() || worldApi.elevators.expressRide())) {
+      updateElevatorUi();
+    } else if (
+      worldApi?.houseRemodel?.toggleNearestDoor() ||
+      worldApi?.fnafPizzeria?.toggleNearestDoor() ||
+      worldApi?.fastfoodStore?.toggleNearestDoor() ||
+      worldApi?.casa1Remodel?.toggleNearestDoor() ||
+      worldApi?.casa2Remodel?.toggleNearestDoor() ||
+      worldApi?.casa3Remodel?.toggleNearestDoor()
+    ) {
+      updateDoorUi();
     }
-    updateElevatorUi();
   } else if (e.code === 'KeyR' && !e.repeat && !flyMode && worldReady && worldApi?.elevators) {
     if (worldApi.elevators.stepFloor(1)) updateElevatorUi();
   } else if (e.code === 'KeyF' && !e.repeat && !flyMode && worldReady && worldApi?.elevators) {
@@ -813,8 +984,31 @@ btnDrag.addEventListener('click', () => {
 dockToggle.addEventListener('click', () => {
   dockWrap.classList.toggle('collapsed');
   dockToggle.textContent = dockWrap.classList.contains('collapsed')
-    ? 'Panel (H) ▲'
-    : 'Panel (H) ▼';
+    ? 'Controles (B) ▲'
+    : 'Controles (B) ▼';
+});
+
+btnHouses.addEventListener('click', () => {
+  markActive();
+  toggleHousesPanel();
+});
+
+housesCloseBtn.addEventListener('click', () => {
+  markActive();
+  toggleHousesPanel(false);
+});
+
+housesSearchEl.addEventListener('input', () => {
+  housesQuery = housesSearchEl.value;
+  renderHousesPanel();
+});
+
+housesTabButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    housesFilter = btn.dataset.hfilter || 'all';
+    housesTabButtons.forEach((b) => b.classList.toggle('active', b === btn));
+    renderHousesPanel();
+  });
 });
 
 btnModeWalk.addEventListener('click', () => {
@@ -842,6 +1036,12 @@ lightButtons.forEach((btn) => {
     activeLightKey = btn.dataset.light || 'day';
     atmosphere.applyPreset(activeLightKey);
     renderer.shadowMap.needsUpdate = true;
+    if (worldReady) {
+      const nf = atmosphere.getNightFactor();
+      if (nightApi) nightApi.updateNightLights(elapsed, playerPos, nf);
+      if (!isSoftwareGl) renderer.compile(scene, camera);
+      telemetry.resetAutoAdaptTimer();
+    }
     telemetry.logEvent('light', activeLightKey);
   });
 });
@@ -855,6 +1055,10 @@ weatherButtons.forEach((btn) => {
     if (weatherApi) weatherApi.setWeather(activeWeather);
     atmosphere.setWeather(activeWeather);
     renderer.shadowMap.needsUpdate = true;
+    if (worldReady && !isSoftwareGl) {
+      renderer.compile(scene, camera);
+      telemetry.resetAutoAdaptTimer();
+    }
     telemetry.logEvent('weather', activeWeather);
   });
 });
@@ -998,11 +1202,59 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+let lastDoorPrompt = '';
+function updateDoorUi() {
+  const prompt = !elevActiveFlag
+    ? (
+      worldApi?.houseRemodel?.getPrompt() ||
+      worldApi?.fnafPizzeria?.getPrompt() ||
+      worldApi?.fastfoodStore?.getPrompt() ||
+      worldApi?.casa1Remodel?.getPrompt() ||
+      worldApi?.casa2Remodel?.getPrompt() ||
+      worldApi?.casa3Remodel?.getPrompt()
+    )
+    : null;
+  if (!prompt) {
+    if (lastDoorPrompt !== '') {
+      lastDoorPrompt = '';
+      doorHudEl.classList.add('hidden');
+    }
+    return;
+  }
+  if (prompt !== lastDoorPrompt) {
+    lastDoorPrompt = prompt;
+    doorHudEl.textContent = prompt;
+    doorHudEl.classList.remove('hidden');
+  }
+}
+
 function updatePlayer(dt) {
   if (!worldReady) return;
+  const nightFactor = atmosphere.getNightFactor();
   if (worldApi?.elevators) {
     worldApi.elevators.update(dt, playerPos, playerPos.y - 1.72, flyMode);
     updateElevatorUi();
+  }
+  if (worldApi?.houseRemodel) {
+    worldApi.houseRemodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
+  }
+  if (worldApi?.fnafPizzeria) {
+    worldApi.fnafPizzeria.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
+  }
+  if (worldApi?.fastfoodStore) {
+    worldApi.fastfoodStore.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
+  }
+  if (worldApi?.casa1Remodel) {
+    worldApi.casa1Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
+  }
+  if (worldApi?.casa2Remodel) {
+    worldApi.casa2Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
+  }
+  if (worldApi?.casa3Remodel) {
+    worldApi.casa3Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
+  }
+  if (worldApi?.houseRemodel || worldApi?.fnafPizzeria || worldApi?.fastfoodStore || worldApi?.casa1Remodel || worldApi?.casa2Remodel || worldApi?.casa3Remodel) {
+    updateDoorUi();
   }
   const boost = keys.ShiftLeft || keys.ShiftRight;
 
@@ -1393,13 +1645,14 @@ function tick(now) {
   camera.rotation.x = pitch;
 
   const nightFactor = atmosphere.getNightFactor();
-  if (terrainApi) terrainApi.updateWater(visualDt, elapsed, atmosphere.getSunDir());
+  if (terrainApi) terrainApi.updateWater(visualDt, elapsed, atmosphere.getSunDir(), camera.position.y);
   if (worldApi) {
     worldApi.updateAmbient(elapsed, playerPos, nightFactor);
     lodTimer += visualDt;
     if (lodTimer >= 0.2) {
       lodTimer = 0;
       worldApi.updateLod(playerPos);
+      terrainApi?.updateLod?.(playerPos, preset.farClip);
     }
   }
   const shadowNeeded = atmosphere.updateAtmosphere(elapsed, playerPos);

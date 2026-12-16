@@ -117,6 +117,13 @@ const ELEVATOR_SPECS = [
   },
 ];
 
+const TOWER_BOUNDS = {
+  'Torre Noroeste': { cx: -51.85, cz: -48.02, radius: 28 },
+  'Torre Suroeste': { cx: -32.52, cz: 37.25, radius: 24 },
+  'Torre Noreste': { cx: 64.26, cz: -40.92, radius: 28 },
+  'Torre Sureste': { cx: 29.25, cz: 40.22, radius: 24 },
+};
+
 export const ELEVATOR_BANKS = [
   {
     id: 'bank-nw',
@@ -156,6 +163,72 @@ export const ELEVATOR_BANKS = [
   },
 ];
 
+function createBuilder() {
+  return { pos: [], nrm: [], uv: [], idx: [], vCount: 0 };
+}
+
+function addBox(b, cx, cy, cz, w, h, d, ry = 0) {
+  const hw = w * 0.5;
+  const hh = h * 0.5;
+  const hd = d * 0.5;
+  const cos = ry === 0 ? 1 : Math.cos(ry);
+  const sin = ry === 0 ? 0 : Math.sin(ry);
+
+  const pushFace = (verts, fnx, fny, fnz) => {
+    const base = b.vCount;
+    const rnx = fnx * cos + fnz * sin;
+    const rnz = -fnx * sin + fnz * cos;
+    for (let i = 0; i < 4; i++) {
+      const [lx, ly, lz, u, v] = verts[i];
+      b.pos.push(cx + lx * cos + lz * sin, cy + ly, cz - lx * sin + lz * cos);
+      b.nrm.push(rnx, fny, rnz);
+      b.uv.push(u, v);
+    }
+    b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    b.vCount += 4;
+  };
+
+  pushFace([[-hw, -hh, hd, 0, 0], [hw, -hh, hd, 1, 0], [hw, hh, hd, 1, 1], [-hw, hh, hd, 0, 1]], 0, 0, 1);
+  pushFace([[hw, -hh, -hd, 0, 0], [-hw, -hh, -hd, 1, 0], [-hw, hh, -hd, 1, 1], [hw, hh, -hd, 0, 1]], 0, 0, -1);
+  pushFace([[hw, -hh, hd, 0, 0], [hw, -hh, -hd, 1, 0], [hw, hh, -hd, 1, 1], [hw, hh, hd, 0, 1]], 1, 0, 0);
+  pushFace([[-hw, -hh, -hd, 0, 0], [-hw, -hh, hd, 1, 0], [-hw, hh, hd, 1, 1], [-hw, hh, -hd, 0, 1]], -1, 0, 0);
+  pushFace([[-hw, hh, hd, 0, 0], [hw, hh, hd, 1, 0], [hw, hh, -hd, 1, 1], [-hw, hh, -hd, 0, 1]], 0, 1, 0);
+  pushFace([[-hw, -hh, -hd, 0, 0], [hw, -hh, -hd, 1, 0], [hw, -hh, hd, 1, 1], [-hw, -hh, hd, 0, 1]], 0, -1, 0);
+}
+
+function addPlane(b, cx, cy, cz, w, h, ry = 0) {
+  const hw = w * 0.5;
+  const hh = h * 0.5;
+  const cos = ry === 0 ? 1 : Math.cos(ry);
+  const sin = ry === 0 ? 0 : Math.sin(ry);
+  const base = b.vCount;
+  const corners = [
+    [-hw, -hh, 0, 0],
+    [hw, -hh, 1, 0],
+    [hw, hh, 1, 1],
+    [-hw, hh, 0, 1],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const [lx, ly, u, v] = corners[i];
+    b.pos.push(cx + lx * cos, cy + ly, cz - lx * sin);
+    b.nrm.push(sin, 0, cos);
+    b.uv.push(u, v);
+  }
+  b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  b.vCount += 4;
+}
+
+function finalizeBuilder(b) {
+  if (b.vCount === 0) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+  geo.setIndex(b.idx);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 let audioCtx = null;
 function playElevatorChime(arrived = true) {
   try {
@@ -193,7 +266,6 @@ function createFloorTexture(maxAniso) {
   ctx.fillStyle = '#252b34';
   ctx.fillRect(0, 0, 256, 256);
 
-  // Subtle terrazzo stone speckles
   for (let i = 0; i < 650; i++) {
     const x = (i * 73) % 256;
     const y = (i * 139) % 256;
@@ -223,7 +295,6 @@ function createSteelWallTexture(maxAniso) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Brushed metallic vertical streaks & horizontal panel seams
   for (let i = 0; i < 240; i++) {
     const x = (i * 29) % 256;
     ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(20,30,40,0.06)';
@@ -286,7 +357,7 @@ function createMarqueeTexture(maxAniso) {
   return tex;
 }
 
-export function createElevators(renderer) {
+export function createElevators(renderer, cullableBuildings = null) {
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const group = new THREE.Group();
   group.name = 'Skyscraper Elevators';
@@ -343,7 +414,7 @@ export function createElevators(renderer) {
     metalness: 0.85,
   });
 
-  // Single reusable interior cab light (never triggers shader recompiles because it stays in group)
+  // Single reusable interior cab light (visibility only changed by quality preset, never per-frame)
   const cabPointLight = new THREE.PointLight(0xffe7bd, 0, 10.5, 1.5);
   group.add(cabPointLight);
 
@@ -351,6 +422,33 @@ export function createElevators(renderer) {
   const cabH = 2.95;
   const doorH = 2.18;
   const doorT = 0.07;
+
+  // Shared geometries across cabins
+  const cableGeo = new THREE.CylinderGeometry(0.035, 0.035, 1, 6);
+  const displayPlaneGeo = new THREE.PlaneGeometry(0.92, 0.3);
+
+  // Per-tower Groups + merged static shaft builders (4 draw calls per tower instead of ~95)
+  const towerDataMap = new Map();
+  for (const [bName, tb] of Object.entries(TOWER_BOUNDS)) {
+    const tGroup = new THREE.Group();
+    tGroup.name = `Elevators_${bName}`;
+    group.add(tGroup);
+    if (cullableBuildings) {
+      cullableBuildings.push({
+        mesh: tGroup,
+        cx: tb.cx,
+        cz: tb.cz,
+        radius: tb.radius,
+      });
+    }
+    towerDataMap.set(bName, {
+      group: tGroup,
+      railB: createBuilder(),
+      frameB: createBuilder(),
+      beaconB: createBuilder(),
+      marqueeB: createBuilder(),
+    });
+  }
 
   const elevators = ELEVATOR_SPECS.map((spec) => {
     const hw = spec.w * 0.5;
@@ -362,110 +460,95 @@ export function createElevators(renderer) {
     const dirX = spec.doorSide === '+x' ? 1 : spec.doorSide === '-x' ? -1 : 0;
     const dirZ = spec.doorSide === '+z' ? 1 : spec.doorSide === '-z' ? -1 : 0;
     const doorHalf = spec.doorSpan * 0.5;
+    const tData = towerDataMap.get(spec.building);
 
-    // Static shaft rails & lobby call beacons
-    const shaftGroup = new THREE.Group();
+    // 1. Merge static shaft rails, crown, call boxes, doorway strips, jambs, & signs into tower builders
     const railH = shaftTopY - minY;
-    const railGeo = new THREE.BoxGeometry(0.11, railH, 0.11);
     const railY = minY + railH * 0.5;
     const railOffsetX = dirX !== 0 ? -dirX * (hw - 0.08) : hw - 0.08;
     const railOffsetZ = dirZ !== 0 ? -dirZ * (hd - 0.08) : hd - 0.08;
 
     if (dirX !== 0) {
-      const r1 = new THREE.Mesh(railGeo, railMat);
-      r1.position.set(spec.x, railY, spec.z - hd + 0.08);
-      const r2 = new THREE.Mesh(railGeo, railMat);
-      r2.position.set(spec.x, railY, spec.z + hd - 0.08);
-      shaftGroup.add(r1, r2);
+      addBox(tData.railB, spec.x, railY, spec.z - hd + 0.08, 0.11, railH, 0.11);
+      addBox(tData.railB, spec.x, railY, spec.z + hd - 0.08, 0.11, railH, 0.11);
     } else {
-      const r1 = new THREE.Mesh(railGeo, railMat);
-      r1.position.set(spec.x - hw + 0.08, railY, spec.z);
-      const r2 = new THREE.Mesh(railGeo, railMat);
-      r2.position.set(spec.x + hw - 0.08, railY, spec.z);
-      shaftGroup.add(r1, r2);
+      addBox(tData.railB, spec.x - hw + 0.08, railY, spec.z, 0.11, railH, 0.11);
+      addBox(tData.railB, spec.x + hw - 0.08, railY, spec.z, 0.11, railH, 0.11);
     }
 
     // Crown beam at top of shaft
-    const crownGeo = new THREE.BoxGeometry(dirX !== 0 ? 0.35 : spec.w, 0.24, dirZ !== 0 ? 0.35 : spec.d);
-    const crownMesh = new THREE.Mesh(crownGeo, frameMat);
-    crownMesh.position.set(spec.x, shaftTopY, spec.z);
-    shaftGroup.add(crownMesh);
-
-    // Illuminated doorway threshold strips, call-button panels, and PB/Top marquee archways
-    const stripLen = spec.doorSpan;
-    const stripGeo = new THREE.BoxGeometry(
-      dirX !== 0 ? 0.14 : stripLen,
-      0.04,
-      dirZ !== 0 ? 0.14 : stripLen
+    addBox(
+      tData.frameB,
+      spec.x,
+      shaftTopY,
+      spec.z,
+      dirX !== 0 ? 0.35 : spec.w,
+      0.24,
+      dirZ !== 0 ? 0.35 : spec.d
     );
-    const jambTrimGeo = new THREE.BoxGeometry(0.11, 2.22, 0.11);
-    const callBoxGeo = new THREE.BoxGeometry(0.14, 0.28, 0.14);
-    const callBtnGeo = new THREE.BoxGeometry(0.08, 0.12, 0.08);
-    const marqueeGeo = new THREE.PlaneGeometry(1.75, 0.32);
 
+    const stripW = dirX !== 0 ? 0.14 : spec.doorSpan;
+    const stripD = dirZ !== 0 ? 0.14 : spec.doorSpan;
     const frontEdgeX = spec.x + dirX * (hw + 0.14);
     const frontEdgeZ = spec.z + dirZ * (hd + 0.14);
     const lastIdx = spec.floors.length - 1;
 
     for (let fIdx = 0; fIdx < spec.floors.length; fIdx++) {
       const fy = spec.floors[fIdx];
-      const strip = new THREE.Mesh(stripGeo, thresholdBeaconMat);
-      strip.position.set(frontEdgeX, fy + 0.02, frontEdgeZ);
-      shaftGroup.add(strip);
+      addBox(tData.beaconB, frontEdgeX, fy + 0.02, frontEdgeZ, stripW, 0.04, stripD);
 
-      // Call button box beside doorway on every floor
-      const callBox = new THREE.Mesh(callBoxGeo, frameMat);
-      const callGlow = new THREE.Mesh(callBtnGeo, thresholdBeaconMat);
       if (dirX !== 0) {
-        callBox.position.set(frontEdgeX + dirX * 0.06, fy + 1.25, spec.z + doorHalf + 0.24);
-        callGlow.position.set(frontEdgeX + dirX * 0.11, fy + 1.25, spec.z + doorHalf + 0.24);
+        addBox(tData.frameB, frontEdgeX + dirX * 0.06, fy + 1.25, spec.z + doorHalf + 0.24, 0.14, 0.28, 0.14);
+        addBox(tData.beaconB, frontEdgeX + dirX * 0.11, fy + 1.25, spec.z + doorHalf + 0.24, 0.08, 0.12, 0.08);
       } else {
-        callBox.position.set(spec.x + doorHalf + 0.24, fy + 1.25, frontEdgeZ + dirZ * 0.06);
-        callGlow.position.set(spec.x + doorHalf + 0.24, fy + 1.25, frontEdgeZ + dirZ * 0.11);
+        addBox(tData.frameB, spec.x + doorHalf + 0.24, fy + 1.25, frontEdgeZ + dirZ * 0.06, 0.14, 0.28, 0.14);
+        addBox(tData.beaconB, spec.x + doorHalf + 0.24, fy + 1.25, frontEdgeZ + dirZ * 0.11, 0.08, 0.12, 0.08);
       }
-      shaftGroup.add(callBox, callGlow);
 
-      // Tall illuminated doorway pillars + overhead ASCENSOR sign on ground lobby and top floor
       if (fIdx === 0 || fIdx === lastIdx) {
-        const p1 = new THREE.Mesh(jambTrimGeo, thresholdBeaconMat);
-        const p2 = new THREE.Mesh(jambTrimGeo, thresholdBeaconMat);
-        const sign = new THREE.Mesh(marqueeGeo, marqueeMat);
         if (dirX !== 0) {
-          p1.position.set(frontEdgeX + dirX * 0.04, fy + 1.11, spec.z - doorHalf - 0.06);
-          p2.position.set(frontEdgeX + dirX * 0.04, fy + 1.11, spec.z + doorHalf + 0.06);
-          sign.position.set(frontEdgeX + dirX * 0.1, fy + 2.34, spec.z);
-          sign.rotation.y = dirX > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+          addBox(tData.beaconB, frontEdgeX + dirX * 0.04, fy + 1.11, spec.z - doorHalf - 0.06, 0.11, 2.22, 0.11);
+          addBox(tData.beaconB, frontEdgeX + dirX * 0.04, fy + 1.11, spec.z + doorHalf + 0.06, 0.11, 2.22, 0.11);
+          addPlane(
+            tData.marqueeB,
+            frontEdgeX + dirX * 0.1,
+            fy + 2.34,
+            spec.z,
+            1.75,
+            0.32,
+            dirX > 0 ? Math.PI * 0.5 : -Math.PI * 0.5
+          );
         } else {
-          p1.position.set(spec.x - doorHalf - 0.06, fy + 1.11, frontEdgeZ + dirZ * 0.04);
-          p2.position.set(spec.x + doorHalf + 0.06, fy + 1.11, frontEdgeZ + dirZ * 0.04);
-          sign.position.set(spec.x, fy + 2.34, frontEdgeZ + dirZ * 0.1);
-          sign.rotation.y = dirZ > 0 ? 0 : Math.PI;
+          addBox(tData.beaconB, spec.x - doorHalf - 0.06, fy + 1.11, frontEdgeZ + dirZ * 0.04, 0.11, 2.22, 0.11);
+          addBox(tData.beaconB, spec.x + doorHalf + 0.06, fy + 1.11, frontEdgeZ + dirZ * 0.04, 0.11, 2.22, 0.11);
+          addPlane(
+            tData.marqueeB,
+            spec.x,
+            fy + 2.34,
+            frontEdgeZ + dirZ * 0.1,
+            1.75,
+            0.32,
+            dirZ > 0 ? 0 : Math.PI
+          );
         }
-        shaftGroup.add(p1, p2, sign);
       }
     }
 
     // Dynamic hoist cable anchored at crown and stretched down to cab roof
-    const cableGeo = new THREE.CylinderGeometry(0.035, 0.035, 1, 6);
     const cableMesh = new THREE.Mesh(cableGeo, cableMat);
-    shaftGroup.add(cableMesh);
-    group.add(shaftGroup);
+    tData.group.add(cableMesh);
 
-    // Moving 11-part Composite Cabin Group
+    // 2. Moving Cabin Group with merged static sub-meshes (cuts 15 meshes/cab down to 9)
     const cabGroup = new THREE.Group();
     cabGroup.position.set(spec.x, minY, spec.z);
 
-    // 1. Granite floor slab (top flush at y = 0 in local space)
+    // Granite floor slab (top flush at y = 0 in local space)
     const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(spec.w, 0.18, spec.d), floorMat);
     floorMesh.position.y = -0.09;
     floorMesh.receiveShadow = true;
     cabGroup.add(floorMesh);
 
-    // 2. Dark brushed steel ceiling frame + 3. Warm recessed light canopy
-    const ceilMesh = new THREE.Mesh(new THREE.BoxGeometry(spec.w, 0.16, spec.d), frameMat);
-    ceilMesh.position.y = cabH + 0.08;
-    cabGroup.add(ceilMesh);
-
+    // Ceiling light panel
     const lightPanel = new THREE.Mesh(
       new THREE.BoxGeometry(spec.w * 0.52, 0.04, spec.d * 0.52),
       ceilingLightMat
@@ -473,17 +556,51 @@ export function createElevators(renderer) {
     lightPanel.position.y = cabH - 0.02;
     cabGroup.add(lightPanel);
 
-    // Orient cabin local axes using explicit placement per doorSide so world AABB collisions stay exact
-    const sideLenX = spec.w;
-    const sideLenZ = spec.d;
-
-    // 4-6. Solid Back Wall, Left Wall, Right Wall + 7. Interior Handrail
-    const backWall = new THREE.Mesh(
-      new THREE.BoxGeometry(dirX !== 0 ? wallT : sideLenX, cabH, dirZ !== 0 ? wallT : sideLenZ),
-      wallMat
+    // Merged static steel cab walls (back + N/S or W/E sides)
+    const cabWallB = createBuilder();
+    addBox(
+      cabWallB,
+      -dirX * (hw - wallT * 0.5),
+      cabH * 0.5,
+      -dirZ * (hd - wallT * 0.5),
+      dirX !== 0 ? wallT : spec.w,
+      cabH,
+      dirZ !== 0 ? wallT : spec.d
     );
-    backWall.position.set(-dirX * (hw - wallT * 0.5), cabH * 0.5, -dirZ * (hd - wallT * 0.5));
-    cabGroup.add(backWall);
+
+    // Merged static cab frame (ceiling + front jambs + header)
+    const cabFrameB = createBuilder();
+    addBox(cabFrameB, 0, cabH + 0.08, 0, spec.w, 0.16, spec.d);
+
+    const headerH = cabH - doorH;
+    addBox(
+      cabFrameB,
+      dirX * (hw - wallT * 0.5),
+      doorH + headerH * 0.5,
+      dirZ * (hd - wallT * 0.5),
+      dirX !== 0 ? wallT : spec.doorSpan,
+      headerH,
+      dirZ !== 0 ? wallT : spec.doorSpan
+    );
+
+    if (dirX !== 0) {
+      addBox(cabWallB, 0, cabH * 0.5, -(hd - wallT * 0.5), spec.w, cabH, wallT);
+      addBox(cabWallB, 0, cabH * 0.5, hd - wallT * 0.5, spec.w, cabH, wallT);
+      const jambSpan = Math.max(0.15, (spec.d - spec.doorSpan) * 0.5);
+      addBox(cabFrameB, dirX * (hw - wallT * 0.5), cabH * 0.5, -(hd - jambSpan * 0.5), wallT, cabH, jambSpan);
+      addBox(cabFrameB, dirX * (hw - wallT * 0.5), cabH * 0.5, hd - jambSpan * 0.5, wallT, cabH, jambSpan);
+    } else {
+      addBox(cabWallB, -(hw - wallT * 0.5), cabH * 0.5, 0, wallT, cabH, spec.d);
+      addBox(cabWallB, hw - wallT * 0.5, cabH * 0.5, 0, wallT, cabH, spec.d);
+      const jambSpan = Math.max(0.15, (spec.w - spec.doorSpan) * 0.5);
+      addBox(cabFrameB, -(hw - jambSpan * 0.5), cabH * 0.5, dirZ * (hd - wallT * 0.5), jambSpan, cabH, wallT);
+      addBox(cabFrameB, hw - jambSpan * 0.5, cabH * 0.5, dirZ * (hd - wallT * 0.5), jambSpan, cabH, wallT);
+    }
+
+    const cabWallGeo = finalizeBuilder(cabWallB);
+    if (cabWallGeo) cabGroup.add(new THREE.Mesh(cabWallGeo, wallMat));
+    const cabFrameGeo = finalizeBuilder(cabFrameB);
+    if (cabFrameGeo) cabGroup.add(new THREE.Mesh(cabFrameGeo, frameMat));
 
     // Interior stainless handrail on back wall
     const railLen = (dirX !== 0 ? spec.d : spec.w) * 0.72;
@@ -496,55 +613,10 @@ export function createElevators(renderer) {
     handrail.position.set(-dirX * (hw - wallT - 0.09), 1.02, -dirZ * (hd - wallT - 0.09));
     cabGroup.add(handrail);
 
-    if (dirX !== 0) {
-      const sideGeo = new THREE.BoxGeometry(sideLenX, cabH, wallT);
-      const sideN = new THREE.Mesh(sideGeo, wallMat);
-      sideN.position.set(0, cabH * 0.5, -(hd - wallT * 0.5));
-      const sideS = new THREE.Mesh(sideGeo, wallMat);
-      sideS.position.set(0, cabH * 0.5, hd - wallT * 0.5);
-      cabGroup.add(sideN, sideS);
-
-      // Front side jambs framing the doorway
-      const jambSpan = Math.max(0.15, (spec.d - spec.doorSpan) * 0.5);
-      const jambGeo = new THREE.BoxGeometry(wallT, cabH, jambSpan);
-      const jambA = new THREE.Mesh(jambGeo, frameMat);
-      jambA.position.set(dirX * (hw - wallT * 0.5), cabH * 0.5, -(hd - jambSpan * 0.5));
-      const jambB = new THREE.Mesh(jambGeo, frameMat);
-      jambB.position.set(dirX * (hw - wallT * 0.5), cabH * 0.5, hd - jambSpan * 0.5);
-      cabGroup.add(jambA, jambB);
-    } else {
-      const sideGeo = new THREE.BoxGeometry(wallT, cabH, sideLenZ);
-      const sideW = new THREE.Mesh(sideGeo, wallMat);
-      sideW.position.set(-(hw - wallT * 0.5), cabH * 0.5, 0);
-      const sideE = new THREE.Mesh(sideGeo, wallMat);
-      sideE.position.set(hw - wallT * 0.5, cabH * 0.5, 0);
-      cabGroup.add(sideW, sideE);
-
-      const jambSpan = Math.max(0.15, (spec.w - spec.doorSpan) * 0.5);
-      const jambGeo = new THREE.BoxGeometry(jambSpan, cabH, wallT);
-      const jambA = new THREE.Mesh(jambGeo, frameMat);
-      jambA.position.set(-(hw - jambSpan * 0.5), cabH * 0.5, dirZ * (hd - wallT * 0.5));
-      const jambB = new THREE.Mesh(jambGeo, frameMat);
-      jambB.position.set(hw - jambSpan * 0.5, cabH * 0.5, dirZ * (hd - wallT * 0.5));
-      cabGroup.add(jambA, jambB);
-    }
-
-    // 8. Front header above doorway + 9. Live glowing Floor Indicator display inside cab
-    const headerH = cabH - doorH;
-    const headerMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(
-        dirX !== 0 ? wallT : spec.doorSpan,
-        headerH,
-        dirZ !== 0 ? wallT : spec.doorSpan
-      ),
-      frameMat
-    );
-    headerMesh.position.set(dirX * (hw - wallT * 0.5), doorH + headerH * 0.5, dirZ * (hd - wallT * 0.5));
-    cabGroup.add(headerMesh);
-
+    // Live floor indicator display inside cab
     const display = createDisplayCanvasTexture(maxAniso);
     const displayMat = new THREE.MeshBasicMaterial({ map: display.tex });
-    const displayPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.3), displayMat);
+    const displayPlane = new THREE.Mesh(displayPlaneGeo, displayMat);
     displayPlane.position.set(
       dirX * (hw - wallT - 0.02),
       doorH + headerH * 0.48,
@@ -556,7 +628,7 @@ export function createElevators(renderer) {
     else displayPlane.rotation.y = Math.PI;
     cabGroup.add(displayPlane);
 
-    // 10-11. Twin animated sliding doors with glass vision slits
+    // Twin animated sliding doors with glass vision slits
     const leafW = doorHalf;
     const doorGeo = new THREE.BoxGeometry(
       dirX !== 0 ? doorT : leafW,
@@ -591,7 +663,7 @@ export function createElevators(renderer) {
       doorB.position.set(leafW * 0.5, doorH * 0.5, dirZ * doorFrontOffsetZ);
     }
     cabGroup.add(doorA, doorB);
-    group.add(cabGroup);
+    tData.group.add(cabGroup);
 
     const updateCable = (curY) => {
       const roofTop = curY + cabH + 0.15;
@@ -603,6 +675,7 @@ export function createElevators(renderer) {
 
     return {
       ...spec,
+      towerGroup: tData.group,
       hw,
       hd,
       minY,
@@ -631,9 +704,24 @@ export function createElevators(renderer) {
     };
   });
 
+  // Finalize static merged shaft meshes per tower (16 draw calls total for all 110+ floor shafts)
+  for (const [bName, tData] of towerDataMap.entries()) {
+    const addStatic = (geo, mat, suffix) => {
+      if (!geo) return;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.name = `${bName}_${suffix}`;
+      tData.group.add(mesh);
+    };
+    addStatic(finalizeBuilder(tData.railB), railMat, 'Rails');
+    addStatic(finalizeBuilder(tData.frameB), frameMat, 'Frames');
+    addStatic(finalizeBuilder(tData.beaconB), thresholdBeaconMat, 'Beacons');
+    addStatic(finalizeBuilder(tData.marqueeB), marqueeMat, 'Marquees');
+  }
+
   let activeElev = null; // Elevator player is currently inside
   let callElev = null;   // Elevator player is standing near in hallway
   let callFloorIdx = 0;
+  let allowLights = true;
 
   function nearestFloorIdx(elev, footY) {
     let bestIdx = 0;
@@ -691,9 +779,13 @@ export function createElevators(renderer) {
       const dy = targetY - e.y;
       const needMove = Math.abs(dy) > 0.015;
 
+      // Skip idle updates for towers that are distance-culled
+      if (!e.towerGroup.visible && !needMove && e.doorOpen <= 0.001) {
+        continue;
+      }
+
       if (needMove) {
         e.moving = true;
-        // Close doors first before accelerating
         if (e.doorOpen > 0.02) {
           e.doorOpen = Math.max(0, e.doorOpen - dt * 2.4);
           e.velY = 0;
@@ -723,62 +815,85 @@ export function createElevators(renderer) {
         e.currentFloorIdx = e.targetFloorIdx;
       }
 
-      e.cabGroup.position.y = e.y;
-      e.updateCable(e.y);
-      updateDisplayIfNeeded(e);
-
-      // Proximity checks for player interaction
-      const inside = !flyMode && isInsideCabXZ(e, playerPos.x, playerPos.z, 0.04) && Math.abs(footY - e.y) <= 0.72;
-      if (inside) {
-        nextActive = e;
+      if (e.y !== e.prevY) {
+        e.cabGroup.position.y = e.y;
+        e.updateCable(e.y);
+      }
+      if (e.moving || e.y !== e.prevY || e.lastDisplayText.startsWith('▲') || e.lastDisplayText.startsWith('▼')) {
+        updateDisplayIfNeeded(e);
       }
 
-      // Check hallway zone right in front of doorway on ANY floor
-      const doorWorldX = e.x + e.dirX * (e.hw + 1.35);
-      const doorWorldZ = e.z + e.dirZ * (e.hd + 1.35);
-      const hDx = playerPos.x - doorWorldX;
-      const hDz = playerPos.z - doorWorldZ;
-      const hDistSq = hDx * hDx + hDz * hDz;
-      const flIdx = nearestFloorIdx(e, footY);
-      const flDiff = Math.abs(e.floors[flIdx] - footY);
+      // Coarse distance check before proximity math
+      const dxCab = playerPos.x - e.x;
+      const dzCab = playerPos.z - e.z;
+      const cabDistSqXZ = dxCab * dxCab + dzCab * dzCab;
 
-      if (!flyMode && !inside && hDistSq <= 3.6 * 3.6 && flDiff <= 1.15) {
-        if (hDistSq < nextCallDistSq) {
-          nextCallDistSq = hDistSq;
-          nextCall = e;
-          callFloorIdx = flIdx;
+      if (cabDistSqXZ <= 14 * 14) {
+        const inside = !flyMode && isInsideCabXZ(e, playerPos.x, playerPos.z, 0.04) && Math.abs(footY - e.y) <= 0.72;
+        if (inside) {
+          nextActive = e;
+        }
+
+        const doorWorldX = e.x + e.dirX * (e.hw + 1.35);
+        const doorWorldZ = e.z + e.dirZ * (e.hd + 1.35);
+        const hDx = playerPos.x - doorWorldX;
+        const hDz = playerPos.z - doorWorldZ;
+        const hDistSq = hDx * hDx + hDz * hDz;
+        const flIdx = nearestFloorIdx(e, footY);
+        const flDiff = Math.abs(e.floors[flIdx] - footY);
+
+        if (!flyMode && !inside && hDistSq <= 3.6 * 3.6 && flDiff <= 1.15) {
+          if (hDistSq < nextCallDistSq) {
+            nextCallDistSq = hDistSq;
+            nextCall = e;
+            callFloorIdx = flIdx;
+          }
+        }
+
+        if (!e.moving) {
+          const playerNearAtThisFloor =
+            inside || (!flyMode && hDistSq <= 7.5 * 7.5 && Math.abs(e.y - footY) <= 1.0);
+          if (playerNearAtThisFloor) {
+            e.doorHoldTimer = Math.max(e.doorHoldTimer, 1.5);
+          }
         }
       }
 
-      // Auto-open doors when idle on player's floor & player approaches or rides inside
       if (!e.moving) {
-        const playerNearAtThisFloor =
-          inside || (!flyMode && hDistSq <= 7.5 * 7.5 && Math.abs(e.y - footY) <= 1.0);
-        if (playerNearAtThisFloor) {
-          e.doorHoldTimer = Math.max(e.doorHoldTimer, 1.5);
-        }
+        const prevOpen = e.doorOpen;
         if (e.doorHoldTimer > 0) {
           e.doorHoldTimer = Math.max(0, e.doorHoldTimer - dt);
           e.doorOpen = Math.min(1, e.doorOpen + dt * 2.2);
-        } else {
+        } else if (e.doorOpen > 0) {
           e.doorOpen = Math.max(0, e.doorOpen - dt * 1.4);
+        }
+        if (e.doorOpen !== prevOpen) {
+          const slide = e.doorOpen * (e.leafW * 0.92);
+          if (e.dirX !== 0) {
+            e.doorA.position.z = -e.leafW * 0.5 - slide;
+            e.doorB.position.z = e.leafW * 0.5 + slide;
+          } else {
+            e.doorA.position.x = -e.leafW * 0.5 - slide;
+            e.doorB.position.x = e.leafW * 0.5 + slide;
+          }
+        }
+      } else if (e.doorOpen !== 0 || e.prevY === e.y) {
+        const slide = e.doorOpen * (e.leafW * 0.92);
+        if (e.dirX !== 0) {
+          e.doorA.position.z = -e.leafW * 0.5 - slide;
+          e.doorB.position.z = e.leafW * 0.5 + slide;
+        } else {
+          e.doorA.position.x = -e.leafW * 0.5 - slide;
+          e.doorB.position.x = e.leafW * 0.5 + slide;
         }
       }
 
-      // Animate twin doors sliding into jamb pockets
-      const slide = e.doorOpen * (e.leafW * 0.92);
-      if (e.dirX !== 0) {
-        e.doorA.position.z = -e.leafW * 0.5 - slide;
-        e.doorB.position.z = e.leafW * 0.5 + slide;
-      } else {
-        e.doorA.position.x = -e.leafW * 0.5 - slide;
-        e.doorB.position.x = e.leafW * 0.5 + slide;
-      }
-
-      const d2 = (playerPos.x - e.x) ** 2 + (playerPos.y - (e.y + 1.5)) ** 2 + (playerPos.z - e.z) ** 2;
-      if (d2 < lightDistSq) {
-        lightDistSq = d2;
-        lightTarget = e;
+      if (allowLights) {
+        const d2 = dxCab * dxCab + (playerPos.y - (e.y + 1.5)) ** 2 + dzCab * dzCab;
+        if (d2 < lightDistSq) {
+          lightDistSq = d2;
+          lightTarget = e;
+        }
       }
     }
 
@@ -793,7 +908,7 @@ export function createElevators(renderer) {
     activeElev = nextActive;
     callElev = nextCall;
 
-    if (lightTarget) {
+    if (allowLights && lightTarget) {
       cabPointLight.position.set(lightTarget.x, lightTarget.y + 2.55, lightTarget.z);
       cabPointLight.intensity = 1.65;
     } else {
@@ -805,6 +920,7 @@ export function createElevators(renderer) {
     if (!group.visible) return bestY;
     for (let i = 0; i < elevators.length; i++) {
       const e = elevators[i];
+      if (!e.towerGroup.visible) continue;
       if (isInsideCabXZ(e, x, z, -0.05)) {
         if (e.y <= footY + 0.72 && e.y > bestY) {
           bestY = e.y;
@@ -818,6 +934,7 @@ export function createElevators(renderer) {
     if (!group.visible) return minCeil;
     for (let i = 0; i < elevators.length; i++) {
       const e = elevators[i];
+      if (!e.towerGroup.visible) continue;
       if (isInsideCabXZ(e, x, z, -0.05)) {
         const ceilY = e.y + cabH;
         if (ceilY >= footY + 1.0 && ceilY < minCeil) {
@@ -832,7 +949,7 @@ export function createElevators(renderer) {
     if (!group.visible) return;
     for (let i = 0; i < elevators.length; i++) {
       const e = elevators[i];
-      // Fast coarse reject
+      if (!e.towerGroup.visible) continue;
       if (Math.abs(pos.x - e.x) > e.hw + radius + 0.35 || Math.abs(pos.z - e.z) > e.hd + radius + 0.35) {
         continue;
       }
@@ -842,7 +959,6 @@ export function createElevators(renderer) {
       const doorsPassable = e.doorOpen > 0.65 && insideCabVertically;
 
       if (isInsideCabXZ(e, pos.x, pos.z, 0.02)) {
-        // Clamp inside cabin interior walls; allow exiting through doorway when open
         const minInX = e.x - e.hw + wallT + radius;
         const maxInX = e.x + e.hw - wallT - radius;
         const minInZ = e.z - e.hd + wallT + radius;
@@ -865,12 +981,10 @@ export function createElevators(renderer) {
           if (pos.z > maxInZ) pos.z = maxInZ;
         }
       } else {
-        // Outside cabin: prevent falling into empty shaft if cab isn't docked open at player's floor
         const inDoorSpan = e.dirX !== 0
           ? Math.abs(pos.z - e.z) <= e.doorHalf - radius * 0.45
           : Math.abs(pos.x - e.x) <= e.doorHalf - radius * 0.45;
         if (doorsPassable && inDoorSpan) {
-          // Approaching open doorway directly — allow smooth walk into cab!
           continue;
         }
 
@@ -984,5 +1098,10 @@ export function createElevators(renderer) {
     goFloor,
     expressRide,
     getUiState,
+    setAllowLights: (enabled) => {
+      allowLights = Boolean(enabled);
+      cabPointLight.visible = allowLights;
+      if (!allowLights) cabPointLight.intensity = 0;
+    },
   };
 }

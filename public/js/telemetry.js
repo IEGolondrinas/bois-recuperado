@@ -58,7 +58,7 @@ export const QUALITY_PRESETS = {
     waterAnimated: true,
     waterFast: false,
     waterSunGlint: false,
-    farClip: 1450,
+    farClip: 1200,
     fogScale: 1.15,
     envIntensityScale: 0.75,
     terrainLod: 'full',
@@ -70,18 +70,18 @@ export const QUALITY_PRESETS = {
     skyClouds: true,
     skyQuality: 1,
     postBloom: false,
-    grassDensity: 0.16,
+    grassDensity: 0.12,
     birdsCount: 16,
     fireflies: false,
     weatherDensity: 0.65,
     weatherSplashes: true,
-    treeMaxDist: 620,
-    trunkMaxDist: 140,
-    treeLodDist: 110,
+    treeMaxDist: 500,
+    trunkMaxDist: 110,
+    treeLodDist: 90,
     treeUltraLow: false,
     treeWind: true,
-    propMaxDist: 520,
-    buildingMaxDist: 1350,
+    propMaxDist: 360,
+    buildingMaxDist: 950,
     idleFps: 0,
     defaultFpsCap: 60,
   },
@@ -101,7 +101,7 @@ export const QUALITY_PRESETS = {
     waterAnimated: true,
     waterFast: true,
     waterSunGlint: false,
-    farClip: 850,
+    farClip: 680,
     fogScale: 1.45,
     envIntensityScale: 0.0,
     terrainLod: 'half',
@@ -118,13 +118,13 @@ export const QUALITY_PRESETS = {
     fireflies: false,
     weatherDensity: 0.38,
     weatherSplashes: false,
-    treeMaxDist: 340,
-    trunkMaxDist: 70,
-    treeLodDist: 50,
+    treeMaxDist: 250,
+    trunkMaxDist: 48,
+    treeLodDist: 38,
     treeUltraLow: false,
-    treeWind: true,
-    propMaxDist: 280,
-    buildingMaxDist: 680,
+    treeWind: false,
+    propMaxDist: 170,
+    buildingMaxDist: 460,
     idleFps: 20,
     defaultFpsCap: 60,
   },
@@ -144,7 +144,7 @@ export const QUALITY_PRESETS = {
     waterAnimated: false,
     waterFast: true,
     waterSunGlint: false,
-    farClip: 320,
+    farClip: 280,
     fogScale: 3.1,
     envIntensityScale: 0.0,
     terrainLod: 'potato',
@@ -161,13 +161,13 @@ export const QUALITY_PRESETS = {
     fireflies: false,
     weatherDensity: 0.12,
     weatherSplashes: false,
-    treeMaxDist: 155,
-    trunkMaxDist: 28,
+    treeMaxDist: 145,
+    trunkMaxDist: 24,
     treeLodDist: 0,
     treeUltraLow: true,
     treeWind: false,
-    propMaxDist: 75,
-    buildingMaxDist: 260,
+    propMaxDist: 65,
+    buildingMaxDist: 220,
     idleFps: 12,
     defaultFpsCap: 30,
   },
@@ -240,7 +240,7 @@ export function createTelemetrySystem({
     if (shadowUpdated) lastShadowMs = renderMs;
 
     // Auto-adapt check every 4.5 seconds (does not override manual Ultra choice)
-    if (autoAdapt && filled >= 45 && now - lastAutoAdaptAt > 4500) {
+    if (autoAdapt && filled >= 60 && now - lastAutoAdaptAt > 4500) {
       const stats = getSnapshot();
       const idx = PRESET_ORDER.indexOf(activePreset);
       if (idx >= 1 && idx < PRESET_ORDER.length - 1) {
@@ -250,7 +250,7 @@ export function createTelemetrySystem({
           : 16.67;
         const slowThreshold = Math.max(36, capTargetMs * 1.32);
         const tooSlow = stats.avgMs > slowThreshold;
-        const tooManyStutters = stats.stutters10s >= 5 || stats.severeStutters10s >= 2;
+        const tooManyStutters = stats.stutters10s >= 6 || stats.severeStutters10s >= 3;
         if (tooSlow || tooManyStutters) {
           lastAutoAdaptAt = now;
           const nextPreset = PRESET_ORDER[idx + 1];
@@ -292,8 +292,8 @@ export function createTelemetrySystem({
     const rawTargetMs = fpsCap > 0 ? 1000 / fpsCap : 16.67;
     const capTargetMs =
       fpsCap > 30 && fpsCap < 58 ? Math.max(33.34, rawTargetMs) : rawTargetMs;
-    const stutterThreshold = Math.max(34, capTargetMs * 1.48);
-    const severeThreshold = Math.max(58, capTargetMs * 2.1);
+    const stutterThreshold = Math.max(36, capTargetMs * 1.6);
+    const severeThreshold = Math.max(60, capTargetMs * 2.25);
 
     let sum = 0;
     let cpuSum = 0;
@@ -498,6 +498,8 @@ export function createTelemetrySystem({
       if (auto !== undefined) autoAdapt = auto;
     },
     resetAutoAdaptTimer: () => {
+      filled = 0;
+      head = 0;
       lastAutoAdaptAt = performance.now();
     },
   };

@@ -481,15 +481,13 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
         `#include <common>
         attribute vec2 aGlassSeed;
         varying vec2 vPaneUv;
-        varying vec2 vGlassSeed;
-        varying vec3 vGlassWorldPos;`
+        varying vec2 vGlassSeed;`
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vPaneUv = uv;
-        vGlassSeed = aGlassSeed;
-        vGlassWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+        vGlassSeed = aGlassSeed;`
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -498,24 +496,20 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
         `#include <common>
         uniform float uNightFactor;
         varying vec2 vPaneUv;
-        varying vec2 vGlassSeed;
-        varying vec3 vGlassWorldPos;`
+        varying vec2 vGlassSeed;`
       )
       .replace(
         '#include <opaque_fragment>',
         `float dotNVGlass = clamp(dot(normalize(geometryNormal), normalize(geometryViewDir)), 0.0, 1.0);
         float fresnelGlass = pow(1.0 - dotNVGlass, 2.8);
 
-        // Crystalline beveled border catchlight along pane perimeter
         float edgeDist = min(min(vPaneUv.x, 1.0 - vPaneUv.x), min(vPaneUv.y, 1.0 - vPaneUv.y));
         float crystalRim = (1.0 - smoothstep(0.0, 0.032, edgeDist)) * 0.55;
 
-        // Subtle per-panel architectural glass tone shimmer
         float panelVar = vGlassSeed.x;
         vec3 skyGlint = mix(vec3(0.56, 0.84, 1.0), vec3(0.76, 0.94, 1.0), panelVar);
         outgoingLight += skyGlint * (fresnelGlass * 0.62 + crystalRim * 0.45) * (1.0 - uNightFactor * 0.65);
 
-        // Subtle lit office interior warmth at night on ~38% of bays
         float officeOn = step(0.62, vGlassSeed.y);
         float verticalRoomGrad = smoothstep(0.05, 0.92, vPaneUv.y);
         vec3 warmOrCool = mix(vec3(1.0, 0.78, 0.46), vec3(0.66, 0.88, 1.0), step(0.84, vGlassSeed.x));
@@ -529,7 +523,52 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
   };
   glassMat.customProgramCacheKey = () => 'skyscraper_crystalline_glass_v1';
 
+  // Fast Lambert glass material for Eco & Cold presets (skips MeshPhysical clearcoat/IOR/envMap BRDF)
+  const ecoGlassMat = new THREE.MeshLambertMaterial({
+    color: 0x6ea8d4,
+    transparent: true,
+    opacity: 0.30,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  ecoGlassMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uNightFactor = uNightFactor;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec2 aGlassSeed;
+        varying vec2 vGlassSeed;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vGlassSeed = aGlassSeed;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uNightFactor;
+        varying vec2 vGlassSeed;`
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `float officeOn = step(0.62, vGlassSeed.y);
+        vec3 warmOrCool = mix(vec3(1.0, 0.78, 0.46), vec3(0.66, 0.88, 1.0), step(0.84, vGlassSeed.x));
+        float nightGlow = uNightFactor * officeOn * 0.52;
+        outgoingLight += warmOrCool * nightGlow;
+        diffuseColor.a = 0.28 + nightGlow * 0.32;
+        #include <opaque_fragment>`
+      );
+  };
+  ecoGlassMat.customProgramCacheKey = () => 'skyscraper_eco_glass_v1';
+
   const towerMeshes = [];
+  const mullionMeshes = [];
+  const steelMeshes = [];
+  const lightMeshes = [];
+  const glassMeshes = [];
 
   for (let bi = 0; bi < skyscraperBatches.length; bi++) {
     const batch = skyscraperBatches[bi];
@@ -551,19 +590,16 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
       const seedB = hash2(o.cz * 0.61 - o.cx * 0.29, o.yTop * 0.83);
 
       const jambW = 0.055;
-      const frameDepth = 0.085; // 0.17m deep centered inside 0.25m concrete reveal
+      const frameDepth = 0.085;
 
-      // Left & right perimeter jambs + top header frame
       appendOrientedBox(frameB, o.cx - o.tx * (halfSpan - jambW * 0.5), midY, o.cz - o.tz * (halfSpan - jambW * 0.5), o.tx, o.tz, o.nx, o.nz, jambW * 0.5, h * 0.5, frameDepth);
       appendOrientedBox(frameB, o.cx + o.tx * (halfSpan - jambW * 0.5), midY, o.cz + o.tz * (halfSpan - jambW * 0.5), o.tx, o.tz, o.nx, o.nz, jambW * 0.5, h * 0.5, frameDepth);
       appendOrientedBox(frameB, o.cx, o.yTop - 0.035, o.cz, o.tx, o.tz, o.nx, o.nz, halfSpan, 0.035, frameDepth);
 
       if (o.isPortal) {
-        // Ground-floor open architectural glass entrance portal
         const transomY = o.sillY + Math.min(2.58, h * 0.68);
         const transomH = o.yTop - transomY;
 
-        // Horizontal transom header bar
         appendOrientedBox(frameB, o.cx, transomY, o.cz, o.tx, o.tz, o.nx, o.nz, halfSpan - jambW, 0.04, frameDepth);
         if (transomH > 0.25) {
           appendDoubleSidedPane(
@@ -582,19 +618,16 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
           );
         }
 
-        // Two swung-open glass entrance doors flanking a wide central lobby walkway
         const doorW = Math.min(0.72, o.span * 0.28);
         const doorH = transomY - o.sillY - 0.04;
         const doorCenterY = o.sillY + doorH * 0.5;
-        const openAngle = 1.12; // ~64 deg open inward
+        const openAngle = 1.12;
         const cosA = Math.cos(openAngle);
         const sinA = Math.sin(openAngle);
 
         for (const side of [-1, 1]) {
-          // Hinge near inner jamb
           const hx = o.cx + o.tx * side * (halfSpan - jambW * 1.4);
           const hz = o.cz + o.tz * side * (halfSpan - jambW * 1.4);
-          // Door leaf points inward (-nx, -nz) and slightly toward center (-side * tx, -side * tz)
           const ltx = -o.tx * side * cosA - o.nx * sinA;
           const ltz = -o.tz * side * cosA - o.nz * sinA;
           const lnx = -ltz;
@@ -602,7 +635,6 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
           const dcx = hx + ltx * (doorW * 0.5);
           const dcz = hz + ltz * (doorW * 0.5);
 
-          // Door frame stiles + crystalline glass leaf + stainless push-bar
           appendOrientedBox(frameB, dcx, o.sillY + 0.035, dcz, ltx, ltz, lnx, lnz, doorW * 0.5, 0.035, 0.025);
           appendOrientedBox(frameB, dcx, o.sillY + doorH - 0.035, dcz, ltx, ltz, lnx, lnz, doorW * 0.5, 0.035, 0.025);
           appendOrientedBox(frameB, dcx + ltx * (doorW * 0.5 - 0.025), doorCenterY, dcz + ltz * (doorW * 0.5 - 0.025), ltx, ltz, lnx, lnz, 0.025, doorH * 0.5, 0.025);
@@ -610,7 +642,6 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
           appendOrientedBox(steelB, dcx + ltx * (doorW * 0.28), o.sillY + 1.05, dcz + ltz * (doorW * 0.28), ltx, ltz, lnx, lnz, 0.018, 0.34, 0.055);
         }
 
-        // Sleek projecting architectural entrance canopy outside the portal
         const canopyDepth = 0.95;
         const canX = o.cx + o.nx * (0.12 + canopyDepth * 0.5);
         const canZ = o.cz + o.nz * (0.12 + canopyDepth * 0.5);
@@ -621,8 +652,6 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
         continue;
       }
 
-      // Closed crystalline curtain-wall window (all upper floors + non-portal ground bays)
-      // Projecting beveled metallic sill lip catches exterior sunlight
       appendOrientedBox(
         frameB,
         o.cx + o.nx * 0.03,
@@ -637,14 +666,12 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
         0.155
       );
 
-      // Horizontal architectural transom bar on tall bays
       const hasTransom = h >= 2.55;
       const transomY = o.sillY + Math.min(2.45, h * 0.68);
       if (hasTransom) {
         appendOrientedBox(frameB, o.cx, transomY, o.cz, o.tx, o.tz, o.nx, o.nz, halfSpan - jambW, 0.026, 0.06);
       }
 
-      // Intermediate vertical mullions (1 center mullion on 2.15..3.2m bays, 2 on >=3.2m, 3 on >=4.8m panoramic bays)
       const subCols = o.span >= 4.8 ? 4 : o.span >= 3.2 ? 3 : o.span >= 2.15 ? 2 : 1;
       const innerW = o.span - jambW * 2;
       const colW = innerW / subCols;
@@ -653,7 +680,6 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
         appendOrientedBox(frameB, o.cx + o.tx * u, midY, o.cz + o.tz * u, o.tx, o.tz, o.nx, o.nz, 0.024, h * 0.5 - 0.03, 0.06);
       }
 
-      // Build individual glass sub-panes so the beveled edge shimmer frames every mullion & transom cell
       const rowSpans = hasTransom
         ? [
             [o.sillY + 0.055, transomY - 0.022],
@@ -686,48 +712,76 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
         }
       }
 
-      // Solid invisible glass wall proxy so player can safely lean against 16th-floor glass
       appendOrientedBox(collB, o.cx, midY, o.cz, o.tx, o.tz, o.nx, o.nz, halfSpan, h * 0.5, 0.065);
     }
 
     const bounds = batch.bounds;
-    const registerMesh = (geo, mat, name, castShadow = false, receiveShadow = false, renderOrder = 0) => {
+    const towerWinGroup = new THREE.Group();
+    towerWinGroup.name = `SkyscraperWinGroup_${bi}`;
+    group.add(towerWinGroup);
+    if (bounds && cullableBuildings) {
+      cullableBuildings.push({
+        mesh: towerWinGroup,
+        cx: bounds[0],
+        cz: bounds[2],
+        radius: bounds[3],
+      });
+    }
+
+    const registerMesh = (geo, mat, name, bucket, castShadow = false, receiveShadow = false, renderOrder = 0) => {
       if (!geo) return;
       const mesh = new THREE.Mesh(geo, mat);
       mesh.name = name;
       mesh.castShadow = castShadow;
       mesh.receiveShadow = receiveShadow;
       mesh.renderOrder = renderOrder;
-      group.add(mesh);
+      towerWinGroup.add(mesh);
       towerMeshes.push(mesh);
-      if (bounds && cullableBuildings) {
-        cullableBuildings.push({
-          mesh,
-          cx: bounds[0],
-          cz: bounds[2],
-          radius: bounds[3],
-        });
-      }
+      if (bucket) bucket.push(mesh);
     };
 
-    registerMesh(finalizeGeometry(frameB), frameMat, `SkyscraperMullions_${bi}`, true, true, 0);
-    registerMesh(finalizeGeometry(steelB), trimSteelMat, `SkyscraperSteelTrim_${bi}`, false, true, 0);
-    registerMesh(finalizeGeometry(lightB), entryLightMat, `SkyscraperEntryLight_${bi}`, false, false, 0);
-    registerMesh(finalizeGeometry(glassB), glassMat, `SkyscraperGlass_${bi}`, false, false, 4);
+    registerMesh(finalizeGeometry(frameB), frameMat, `SkyscraperMullions_${bi}`, mullionMeshes, true, true, 0);
+    registerMesh(finalizeGeometry(steelB), trimSteelMat, `SkyscraperSteelTrim_${bi}`, steelMeshes, false, true, 0);
+    registerMesh(finalizeGeometry(lightB), entryLightMat, `SkyscraperEntryLight_${bi}`, lightMeshes, false, false, 0);
+    registerMesh(finalizeGeometry(glassB), glassMat, `SkyscraperGlass_${bi}`, glassMeshes, false, false, 4);
 
     if (collB.vCount > 0 && collider) {
       collider.addBatchGeometry(new Float32Array(collB.pos), new Uint32Array(collB.idx));
     }
   }
 
+  let currentFastGlass = false;
+
   return {
     group,
     update: (nightFactor) => {
       uNightFactor.value = nightFactor;
     },
-    setQuality: (isPotato) => {
+    setQuality: (opts = false) => {
+      const isPotato = typeof opts === 'boolean' ? opts : Boolean(opts?.isPotato);
+      const fastGlass = typeof opts === 'boolean' ? opts : Boolean(opts?.fastGlass || isPotato);
+
       glassMat.envMapIntensity = isPotato ? 0.9 : 2.35;
-      frameMat.envMapIntensity = isPotato ? 0.35 : 1.15;
+      frameMat.envMapIntensity = isPotato ? 0.0 : 1.15;
+
+      if (fastGlass !== currentFastGlass) {
+        currentFastGlass = fastGlass;
+        const targetGlassMat = fastGlass ? ecoGlassMat : glassMat;
+        for (let i = 0; i < glassMeshes.length; i++) {
+          glassMeshes[i].material = targetGlassMat;
+        }
+      }
+
+      for (let i = 0; i < mullionMeshes.length; i++) {
+        mullionMeshes[i].castShadow = !isPotato;
+        mullionMeshes[i].receiveShadow = !isPotato;
+      }
+      for (let i = 0; i < steelMeshes.length; i++) {
+        steelMeshes[i].visible = !isPotato;
+      }
+      for (let i = 0; i < lightMeshes.length; i++) {
+        lightMeshes[i].visible = !isPotato;
+      }
     },
     dispose: () => {
       for (let i = 0; i < towerMeshes.length; i++) {
@@ -737,6 +791,7 @@ export function createSkyscraperWindows(skyscraperBatches, collider, cullableBui
       trimSteelMat.dispose();
       entryLightMat.dispose();
       glassMat.dispose();
+      ecoGlassMat.dispose();
     },
   };
 }

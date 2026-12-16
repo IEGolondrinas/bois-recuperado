@@ -434,6 +434,10 @@ export function createNightLights(scene, streetlamps = []) {
   // Hidden during daytime so daytime fragment shaders incur zero PointLight evaluations
   const POOL_SIZE = 8;
   let maxActiveLights = POOL_SIZE;
+  let nightActive = false;
+  let currentPotatoMode = false;
+  let currentPbrMaps = true;
+  const poleNormalMap = gunmetal.normalMap;
   const lightPool = [];
 
   for (let i = 0; i < POOL_SIZE; i++) {
@@ -444,26 +448,43 @@ export function createNightLights(scene, streetlamps = []) {
     lightPool.push(pl);
   }
 
+  function syncPoolVisibility() {
+    const activeCap = nightActive ? Math.min(POOL_SIZE, maxActiveLights) : 0;
+    for (let i = 0; i < POOL_SIZE; i++) {
+      const vis = i < activeCap;
+      if (lightPool[i].visible !== vis) {
+        lightPool[i].visible = vis;
+      }
+      if (!vis) {
+        lightPool[i].intensity = 0;
+      }
+    }
+  }
+
   const nearestIdx = new Int32Array(POOL_SIZE);
   const nearestDistSq = new Float64Array(POOL_SIZE);
 
   function updateNightLights(elapsed, playerPos, nightFactor) {
-    const active = nightFactor > 0.02;
-    bulbsMesh.visible = true;
-    bulbMat.emissiveIntensity = active ? 0.25 + nightFactor * 2.4 : 0.04;
-    halosMesh.visible = active;
+    const nextActive = nightFactor > 0.02;
+    if (nextActive !== nightActive) {
+      nightActive = nextActive;
+      syncPoolVisibility();
+    }
+
+    bulbsMesh.visible = !currentPotatoMode;
+    if (!currentPotatoMode) {
+      bulbMat.emissiveIntensity = nightActive ? 0.25 + nightFactor * 2.4 : 0.04;
+    }
+    halosMesh.visible = nightActive;
     haloOpacityUniform.value = THREE.MathUtils.clamp(nightFactor * 0.96, 0, 1);
     haloTimeUniform.value = elapsed;
 
-    if (!active || maxActiveLights <= 0) {
-      for (let i = 0; i < POOL_SIZE; i++) {
-        lightPool[i].intensity = 0;
-        lightPool[i].visible = false;
-      }
+    const activeCap = nightActive ? Math.min(POOL_SIZE, maxActiveLights) : 0;
+    if (activeCap <= 0) {
       return;
     }
 
-    for (let i = 0; i < POOL_SIZE; i++) {
+    for (let i = 0; i < activeCap; i++) {
       nearestIdx[i] = -1;
       nearestDistSq[i] = 1e12;
     }
@@ -477,9 +498,9 @@ export function createNightLights(scene, streetlamps = []) {
       const dy = a.y - py;
       const dz = a.z - pz;
       const d2 = dx * dx + dy * dy * 0.35 + dz * dz;
-      if (d2 >= nearestDistSq[POOL_SIZE - 1]) continue;
+      if (d2 >= nearestDistSq[activeCap - 1]) continue;
 
-      let pos = POOL_SIZE - 1;
+      let pos = activeCap - 1;
       while (pos > 0 && d2 < nearestDistSq[pos - 1]) {
         nearestDistSq[pos] = nearestDistSq[pos - 1];
         nearestIdx[pos] = nearestIdx[pos - 1];
@@ -489,18 +510,12 @@ export function createNightLights(scene, streetlamps = []) {
       nearestIdx[pos] = i;
     }
 
-    const activeCap = Math.min(POOL_SIZE, maxActiveLights);
-    for (let i = 0; i < POOL_SIZE; i++) {
+    // Never flip lgt.visible inside the active pool: keep intensity=0 instead so NUM_POINT_LIGHTS never recompiles shaders mid-walk
+    for (let i = 0; i < activeCap; i++) {
       const lgt = lightPool[i];
-      if (i >= activeCap) {
-        lgt.intensity = 0;
-        lgt.visible = false;
-        continue;
-      }
       const idx = nearestIdx[i];
       if (idx < 0) {
         lgt.intensity = 0;
-        lgt.visible = false;
         continue;
       }
       const a = lightAnchors[idx];
@@ -509,10 +524,8 @@ export function createNightLights(scene, streetlamps = []) {
       const finalIntensity = a.intensity * nightFactor * fade * pulseMul;
       if (finalIntensity <= 0.01) {
         lgt.intensity = 0;
-        lgt.visible = false;
         continue;
       }
-      lgt.visible = true;
       lgt.position.set(a.x, a.y, a.z);
       lgt.color.setHex(a.color);
       lgt.distance = a.distance;
@@ -525,7 +538,29 @@ export function createNightLights(scene, streetlamps = []) {
     lampCount,
     updateNightLights,
     setMaxLights: (count) => {
-      maxActiveLights = Math.max(0, Math.min(POOL_SIZE, count | 0));
+      const nextCap = Math.max(0, Math.min(POOL_SIZE, count | 0));
+      if (nextCap !== maxActiveLights) {
+        maxActiveLights = nextCap;
+        syncPoolVisibility();
+      }
+    },
+    setQuality: ({ pbrMaps = true, potatoMode = false, shadows = true } = {}) => {
+      currentPotatoMode = Boolean(potatoMode);
+      const usePbr = pbrMaps !== false && !currentPotatoMode;
+      if (usePbr !== currentPbrMaps) {
+        currentPbrMaps = usePbr;
+        const hadNormal = Boolean(poleMat.normalMap);
+        poleMat.normalMap = usePbr ? poleNormalMap : null;
+        poleMat.normalScale.set(usePbr ? 0.7 : 0, usePbr ? 0.7 : 0);
+        poleMat.envMapIntensity = usePbr ? 1.15 : 0.0;
+        if (Boolean(poleMat.normalMap) !== hadNormal) {
+          poleMat.needsUpdate = true;
+        }
+      }
+      const allowShadows = Boolean(shadows && !currentPotatoMode);
+      polesMesh.castShadow = allowShadows;
+      polesMesh.receiveShadow = allowShadows;
+      bulbsMesh.visible = !currentPotatoMode;
     },
     setAllowShadows: () => {},
   };
