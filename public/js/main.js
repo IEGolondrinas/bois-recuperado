@@ -538,7 +538,13 @@ function renderHousesPanel() {
   const filtered = [];
   for (let i = 0; i < worldApi.buildingCatalog.length; i++) {
     const item = worldApi.buildingCatalog[i];
-    if (housesFilter !== 'all' && item.category !== housesFilter) continue;
+    if (housesFilter === 'house') {
+      if (item.category !== 'house' && !item.id.startsWith('remodel_casa')) continue;
+    } else if (housesFilter === 'building') {
+      if (item.category !== 'building' && !item.id.startsWith('remodel_edif')) continue;
+    } else if (housesFilter !== 'all' && item.category !== housesFilter) {
+      continue;
+    }
     if (q) {
       const hay = `${item.name} ${item.zone} ${item.sizeLabel} ${item.badge} ${item.cx} ${item.cz}`.toLowerCase();
       if (!hay.includes(q)) continue;
@@ -844,7 +850,12 @@ window.addEventListener('keydown', (e) => {
       worldApi?.fastfoodStore?.toggleNearestDoor() ||
       worldApi?.casa1Remodel?.toggleNearestDoor() ||
       worldApi?.casa2Remodel?.toggleNearestDoor() ||
-      worldApi?.casa3Remodel?.toggleNearestDoor()
+      worldApi?.casa3Remodel?.toggleNearestDoor() ||
+      worldApi?.casa4Remodel?.toggleNearestDoor() ||
+      worldApi?.casa5Remodel?.toggleNearestDoor() ||
+      worldApi?.casa6Remodel?.toggleNearestDoor() ||
+      worldApi?.batchHousesRemodel?.toggleNearestDoor() ||
+      worldApi?.residentialBuildingsRemodel?.toggleNearestDoor()
     ) {
       updateDoorUi();
     }
@@ -1211,7 +1222,12 @@ function updateDoorUi() {
       worldApi?.fastfoodStore?.getPrompt() ||
       worldApi?.casa1Remodel?.getPrompt() ||
       worldApi?.casa2Remodel?.getPrompt() ||
-      worldApi?.casa3Remodel?.getPrompt()
+      worldApi?.casa3Remodel?.getPrompt() ||
+      worldApi?.casa4Remodel?.getPrompt() ||
+      worldApi?.casa5Remodel?.getPrompt() ||
+      worldApi?.casa6Remodel?.getPrompt() ||
+      worldApi?.batchHousesRemodel?.getPrompt() ||
+      worldApi?.residentialBuildingsRemodel?.getPrompt()
     )
     : null;
   if (!prompt) {
@@ -1253,7 +1269,22 @@ function updatePlayer(dt) {
   if (worldApi?.casa3Remodel) {
     worldApi.casa3Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
   }
-  if (worldApi?.houseRemodel || worldApi?.fnafPizzeria || worldApi?.fastfoodStore || worldApi?.casa1Remodel || worldApi?.casa2Remodel || worldApi?.casa3Remodel) {
+  if (worldApi?.casa4Remodel) {
+    worldApi.casa4Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
+  }
+  if (worldApi?.casa5Remodel) {
+    worldApi.casa5Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
+  }
+  if (worldApi?.casa6Remodel) {
+    worldApi.casa6Remodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
+  }
+  if (worldApi?.batchHousesRemodel) {
+    worldApi.batchHousesRemodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
+  }
+  if (worldApi?.residentialBuildingsRemodel) {
+    worldApi.residentialBuildingsRemodel.update(dt, playerPos, playerPos.y - 1.72, flyMode, nightFactor);
+  }
+  if (worldApi?.houseRemodel || worldApi?.fnafPizzeria || worldApi?.fastfoodStore || worldApi?.casa1Remodel || worldApi?.casa2Remodel || worldApi?.casa3Remodel || worldApi?.casa4Remodel || worldApi?.casa5Remodel || worldApi?.casa6Remodel || worldApi?.batchHousesRemodel || worldApi?.residentialBuildingsRemodel) {
     updateDoorUi();
   }
   const boost = keys.ShiftLeft || keys.ShiftRight;

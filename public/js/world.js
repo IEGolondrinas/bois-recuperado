@@ -7,6 +7,11 @@ import { createFastfoodStore } from './fastfoodStore.js?v=opt2';
 import { createCasa1Remodel } from './casa1Remodel.js?v=opt4';
 import { createCasa2Remodel } from './casa2Remodel.js?v=opt5';
 import { createCasa3Remodel } from './casa3Remodel.js?v=opt6';
+import { createCasa4Remodel } from './casa4Remodel.js?v=opt7';
+import { createCasa5Remodel } from './casa5Remodel.js?v=opt8';
+import { createCasa6Remodel } from './casa6Remodel.js?v=opt9';
+import { BATCH_HOUSES, createBatchHousesRemodel } from './housesBatchRemodel.js?v=opt10';
+import { RESIDENTIAL_BUILDINGS, createResidentialBuildingsRemodel } from './buildingsBatchRemodel.js?v=opt11';
 
 const PALETTE_TEXTURE_SET = new Set([
   'textures/House_0.png',
@@ -1336,77 +1341,7 @@ function extractOriginalStreetlamps(pos, idx) {
   return { cleanIdx: new Uint32Array(kept), lamps };
 }
 
-function nearestZoneLabel(x, z, pois) {
-  if (!pois || pois.length === 0) return 'BoisCounty';
-  let best = 'BoisCounty';
-  let bestD = Infinity;
-  for (let i = 0; i < pois.length; i++) {
-    const p = pois[i];
-    const d = Math.hypot(p.x - x, p.z - z);
-    if (d < bestD) {
-      bestD = d;
-      best = p.label;
-    }
-  }
-  return best;
-}
-
-function buildBuildingCatalog(manifest, geomBuf) {
-  const rawByType = { House_1: [], House_2: [], House_0: [] };
-  for (const b of manifest.batches) {
-    if (!rawByType[b.matName]) continue;
-    const pos = new Float32Array(geomBuf, b.posOffset, b.vertices * 3);
-    const idx = new Uint32Array(geomBuf, b.idxOffset, b.indices);
-    const vc = b.vertices;
-    const parent = new Int32Array(vc);
-    for (let i = 0; i < vc; i++) parent[i] = i;
-    const find = (x) => {
-      while (parent[x] !== x) {
-        parent[x] = parent[parent[x]];
-        x = parent[x];
-      }
-      return x;
-    };
-    const unite = (a, c) => {
-      a = find(a);
-      c = find(c);
-      if (a !== c) parent[a] = c;
-    };
-    const vmap = new Map();
-    for (let v = 0; v < vc; v++) {
-      const k = `${Math.round(pos[v * 3] * 10)},${Math.round(pos[v * 3 + 1] * 10)},${Math.round(pos[v * 3 + 2] * 10)}`;
-      const prev = vmap.get(k);
-      if (prev !== undefined) unite(v, prev);
-      else vmap.set(k, v);
-    }
-    for (let i = 0; i < idx.length; i += 3) {
-      unite(idx[i], idx[i + 1]);
-      unite(idx[i], idx[i + 2]);
-    }
-    const comps = new Map();
-    for (let v = 0; v < vc; v++) {
-      const r = find(v);
-      let c = comps.get(r);
-      if (!c) {
-        c = { minX: 1e9, maxX: -1e9, minY: 1e9, maxY: -1e9, minZ: 1e9, maxZ: -1e9 };
-        comps.set(r, c);
-      }
-      const x = pos[v * 3];
-      const y = pos[v * 3 + 1];
-      const z = pos[v * 3 + 2];
-      if (x < c.minX) c.minX = x;
-      if (x > c.maxX) c.maxX = x;
-      if (y < c.minY) c.minY = y;
-      if (y > c.maxY) c.maxY = y;
-      if (z < c.minZ) c.minZ = z;
-      if (z > c.maxZ) c.maxZ = z;
-    }
-    for (const c of comps.values()) {
-      if (c.maxX - c.minX < 4 || c.maxZ - c.minZ < 4 || c.maxY - c.minY < 2.2) continue;
-      rawByType[b.matName].push(c);
-    }
-  }
-
+function buildBuildingCatalog() {
   const catalog = [
     {
       id: 'remodel_boismart',
@@ -1492,83 +1427,77 @@ function buildBuildingCatalog(manifest, geomBuf) {
       yaw: -Math.PI * 0.5,
       sizeLabel: '9×19m · Casa 1 piso',
     },
+    {
+      id: 'remodel_casa_4',
+      name: 'Casa #4 (Botánica Japandi)',
+      category: 'remodel',
+      badge: 'Remodelado',
+      zone: 'Trailers',
+      cx: -370.5,
+      cz: -82.6,
+      spawnX: -379.8,
+      spawnZ: -80.5,
+      spawnY: 4.54,
+      yaw: -Math.PI * 0.5,
+      sizeLabel: '9×19m · Casa 1 piso',
+    },
+    {
+      id: 'remodel_casa_5',
+      name: 'Casa #5 (Villa Costera)',
+      category: 'remodel',
+      badge: 'Remodelado',
+      zone: 'Trailers',
+      cx: -392.8,
+      cz: -40.5,
+      spawnX: -390.6,
+      spawnZ: -31.8,
+      spawnY: 4.55,
+      yaw: 0,
+      sizeLabel: '19×9m · Casa 1 piso',
+    },
+    {
+      id: 'remodel_casa_6',
+      name: 'Casa #6 (Mid-Century Palm)',
+      category: 'remodel',
+      badge: 'Remodelado',
+      zone: 'Trailers',
+      cx: -345.7,
+      cz: -77.7,
+      spawnX: -343.6,
+      spawnZ: -69.0,
+      spawnY: 4.55,
+      yaw: 0,
+      sizeLabel: '19×9m · Casa 1 piso',
+    },
+    ...BATCH_HOUSES.map((h) => ({
+      id: `remodel_casa_${h.id}`,
+      name: `Casa #${h.id} (${h.styleName})`,
+      category: 'remodel',
+      badge: 'Remodelado',
+      zone: h.zone,
+      cx: Number(h.cx.toFixed(1)),
+      cz: Number(h.cz.toFixed(1)),
+      spawnX: h.spawnX,
+      spawnZ: h.spawnZ,
+      spawnY: h.spawnY,
+      yaw: h.yaw,
+      sizeLabel: '19×9m · Casa 1 piso',
+    })),
+    ...RESIDENTIAL_BUILDINGS.map((b) => ({
+      id: `remodel_edif_${b.id}`,
+      name: `Edificio #${b.id} (${b.styleName})`,
+      category: 'remodel',
+      badge: 'Remodelado',
+      zone: b.zone,
+      cx: Number(b.cx.toFixed(1)),
+      cz: Number(b.cz.toFixed(1)),
+      spawnX: b.spawnX,
+      spawnZ: b.spawnZ,
+      spawnY: b.spawnY,
+      yaw: b.yaw,
+      sizeLabel: b.sizeLabel,
+    })),
   ];
-
-  const basePois = (manifest.pois || []).filter(
-    (p) => p.label !== 'BoisMarket' && p.label !== 'Casa Piloto' && p.label !== "Freddy's Pizzeria"
-  );
-
-  let smallIdx = 4;
-  let blockIdx = 1;
-
-  for (const matName of ['House_1', 'House_2', 'House_0']) {
-    const merged = [];
-    for (const c of rawByType[matName]) {
-      const cx = (c.minX + c.maxX) * 0.5;
-      const cz = (c.minZ + c.maxZ) * 0.5;
-      const target = merged.find((g) => {
-        const gcx = (g.minX + g.maxX) * 0.5;
-        const gcz = (g.minZ + g.maxZ) * 0.5;
-        return (
-          Math.hypot(gcx - cx, gcz - cz) < 8 ||
-          !(
-            c.maxX < g.minX - 1.5 ||
-            c.minX > g.maxX + 1.5 ||
-            c.maxZ < g.minZ - 1.5 ||
-            c.minZ > g.maxZ + 1.5
-          )
-        );
-      });
-      if (!target) {
-        merged.push({ ...c });
-      } else {
-        target.minX = Math.min(target.minX, c.minX);
-        target.maxX = Math.max(target.maxX, c.maxX);
-        target.minY = Math.min(target.minY, c.minY);
-        target.maxY = Math.max(target.maxY, c.maxY);
-        target.minZ = Math.min(target.minZ, c.minZ);
-        target.maxZ = Math.max(target.maxZ, c.maxZ);
-      }
-    }
-
-    merged.sort((a, b) => a.minX + a.minZ - (b.minX + b.minZ));
-
-    for (const g of merged) {
-      const cx = (g.minX + g.maxX) * 0.5;
-      const cz = (g.minZ + g.maxZ) * 0.5;
-      // Skip Casa Piloto, Casa #1, Casa #2, and Casa #3 since they are already listed as remodeled landmarks
-      if (matName === 'House_2' && Math.hypot(cx - -92.0, cz - 89.8) < 8) continue;
-      if (matName === 'House_1' && Math.hypot(cx - -406.9, cz - -82.6) < 8) continue;
-      if (matName === 'House_1' && Math.hypot(cx - -391.5, cz - -82.8) < 8) continue;
-      if (matName === 'House_1' && Math.hypot(cx - -411.9, cz - -48.8) < 8) continue;
-
-      const w = g.maxX - g.minX;
-      const d = g.maxZ - g.minZ;
-      const h = g.maxY - g.minY;
-      const zone = nearestZoneLabel(cx, cz, basePois);
-      const isLarge = matName === 'House_0';
-      const floors = Math.max(1, Math.round(h / 3.6));
-      const pad = 5.5;
-      // Stand outside the shorter/front side facing directly toward building center
-      const spawnX = w >= d ? cx : g.minX - pad;
-      const spawnZ = w >= d ? g.minZ - pad : cz;
-
-      catalog.push({
-        id: `${matName}_${Math.round(cx)}_${Math.round(cz)}`,
-        name: isLarge ? `Edificio Residencial #${blockIdx++}` : `Casa #${smallIdx++}`,
-        category: isLarge ? 'building' : 'house',
-        badge: isLarge ? `${floors} Pisos` : '1 Piso',
-        zone,
-        cx: Number(cx.toFixed(1)),
-        cz: Number(cz.toFixed(1)),
-        spawnX: Number(spawnX.toFixed(1)),
-        spawnZ: Number(spawnZ.toFixed(1)),
-        spawnY: Number((g.minY + 1.0).toFixed(2)),
-        yaw: Math.atan2(-(cx - spawnX), -(cz - spawnZ)),
-        sizeLabel: `${Math.round(w)}×${Math.round(d)}m · ${isLarge ? `${floors} pisos` : 'Casa'}`,
-      });
-    }
-  }
 
   return catalog;
 }
@@ -2105,7 +2034,47 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
   );
   structuresGroup.add(casa3RemodelApi.group);
 
-  const buildingCatalog = buildBuildingCatalog(manifest, geomBuf);
+  const casa4RemodelApi = createCasa4Remodel(
+    renderer,
+    collider,
+    surfaceIndex,
+    cullableBuildings
+  );
+  structuresGroup.add(casa4RemodelApi.group);
+
+  const casa5RemodelApi = createCasa5Remodel(
+    renderer,
+    collider,
+    surfaceIndex,
+    cullableBuildings
+  );
+  structuresGroup.add(casa5RemodelApi.group);
+
+  const casa6RemodelApi = createCasa6Remodel(
+    renderer,
+    collider,
+    surfaceIndex,
+    cullableBuildings
+  );
+  structuresGroup.add(casa6RemodelApi.group);
+
+  const batchHousesRemodelApi = createBatchHousesRemodel(
+    renderer,
+    collider,
+    surfaceIndex,
+    cullableBuildings
+  );
+  structuresGroup.add(batchHousesRemodelApi.group);
+
+  const residentialBuildingsRemodelApi = createResidentialBuildingsRemodel(
+    renderer,
+    collider,
+    surfaceIndex,
+    cullableBuildings
+  );
+  structuresGroup.add(residentialBuildingsRemodelApi.group);
+
+  const buildingCatalog = buildBuildingCatalog();
 
   // Build 6,982 instanced pine trees with bark & pine needle PBR maps
   const treeCount = manifest.treesTotal;
@@ -2829,6 +2798,16 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
       casa2RemodelApi.setAllowLights(!isPotato);
       casa3RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
       casa3RemodelApi.setAllowLights(!isPotato);
+      casa4RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
+      casa4RemodelApi.setAllowLights(!isPotato);
+      casa5RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
+      casa5RemodelApi.setAllowLights(!isPotato);
+      casa6RemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
+      casa6RemodelApi.setAllowLights(!isPotato);
+      batchHousesRemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
+      batchHousesRemodelApi.setAllowLights(!isPotato);
+      residentialBuildingsRemodelApi.setQuality({ fastGlass: !usePbrMaps || isPotato, isPotato });
+      residentialBuildingsRemodelApi.setAllowLights(!isPotato);
     }
 
     grassDensity = preset.grassDensity ?? 0;
@@ -2900,6 +2879,11 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
     casa1Remodel: casa1RemodelApi,
     casa2Remodel: casa2RemodelApi,
     casa3Remodel: casa3RemodelApi,
+    casa4Remodel: casa4RemodelApi,
+    casa5Remodel: casa5RemodelApi,
+    casa6Remodel: casa6RemodelApi,
+    batchHousesRemodel: batchHousesRemodelApi,
+    residentialBuildingsRemodel: residentialBuildingsRemodelApi,
     sampleSurfaceAt,
     sampleFootSurfaceAt,
     findNearbyLadder,
@@ -2913,6 +2897,11 @@ export async function createWorld(renderer, manifest, groundAt, splatMaps = {}) 
         casa1RemodelApi.resolveCollisions(pos, footY, radius);
         casa2RemodelApi.resolveCollisions(pos, footY, radius);
         casa3RemodelApi.resolveCollisions(pos, footY, radius);
+        casa4RemodelApi.resolveCollisions(pos, footY, radius);
+        casa5RemodelApi.resolveCollisions(pos, footY, radius);
+        casa6RemodelApi.resolveCollisions(pos, footY, radius);
+        batchHousesRemodelApi.resolveCollisions(pos, footY, radius);
+        residentialBuildingsRemodelApi.resolveCollisions(pos, footY, radius);
       }
     },
     sampleCeilingAt: (x, z, footY) => {
