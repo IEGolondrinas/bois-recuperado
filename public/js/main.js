@@ -20,8 +20,6 @@ const loadStatusEl = document.getElementById('load-status');
 const loadBarEl = document.getElementById('load-bar-fill');
 const btnFps = document.getElementById('btn-fps');
 const btnDrag = document.getElementById('btn-drag');
-const dockWrap = document.getElementById('dock-wrap');
-const dockToggle = document.getElementById('dock-toggle');
 const poiListEl = document.getElementById('poi-list');
 
 const btnModeWalk = document.getElementById('mode-walk');
@@ -34,8 +32,12 @@ const weatherButtons = document.querySelectorAll('[data-weather]');
 
 const hudFpsDot = document.getElementById('hud-fps-dot');
 const hudFpsText = document.getElementById('hud-fps-text');
-const btnPerf = document.getElementById('btn-perf');
-const perfPanel = document.getElementById('perf-panel');
+const btnHub = document.getElementById('btn-hub');
+const hubPanel = document.getElementById('hub-panel');
+const hubCloseBtn = document.getElementById('hub-close');
+const hubTabButtons = document.querySelectorAll('[data-hubtab]');
+const hubTabControls = document.getElementById('hub-tab-controls');
+const hubTabTelemetry = document.getElementById('hub-tab-telemetry');
 const perfThermalEl = document.getElementById('perf-thermal');
 const statFpsEl = document.getElementById('stat-fps');
 const statMsEl = document.getElementById('stat-ms');
@@ -625,6 +627,39 @@ function toggleHousesPanel(forceState) {
   }
 }
 
+let activeHubTab = 'controls';
+
+function setHubTab(tab) {
+  activeHubTab = tab === 'telemetry' ? 'telemetry' : 'controls';
+  hubTabButtons.forEach((b) => b.classList.toggle('active', b.dataset.hubtab === activeHubTab));
+  hubTabControls.classList.toggle('hidden', activeHubTab !== 'controls');
+  hubTabTelemetry.classList.toggle('hidden', activeHubTab !== 'telemetry');
+  if (!hubPanel.classList.contains('hidden') && activeHubTab === 'telemetry') {
+    updateTelemetryUi(false);
+  }
+}
+
+function toggleHubPanel(preferredTab, forceState) {
+  const currentlyOpen = !hubPanel.classList.contains('hidden');
+  if (typeof forceState !== 'boolean' && currentlyOpen && preferredTab && preferredTab !== activeHubTab) {
+    setHubTab(preferredTab);
+    return;
+  }
+  const willOpen = typeof forceState === 'boolean' ? forceState : !currentlyOpen;
+  if (willOpen && preferredTab) {
+    setHubTab(preferredTab);
+  }
+  hubPanel.classList.toggle('hidden', !willOpen);
+  btnHub.classList.toggle('active', willOpen);
+  if (willOpen) {
+    clearKeys();
+    if (document.pointerLockElement) document.exitPointerLock?.();
+    if (activeHubTab === 'telemetry') {
+      updateTelemetryUi(false);
+    }
+  }
+}
+
 function buildPoiButtons(pois) {
   poiListEl.innerHTML = '';
   pois.forEach((poi, idx) => {
@@ -841,10 +876,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyH') {
     toggleHousesPanel();
   } else if (e.code === 'KeyB') {
-    dockWrap.classList.toggle('collapsed');
-    dockToggle.textContent = dockWrap.classList.contains('collapsed')
-      ? 'Controles (B) ▲'
-      : 'Controles (B) ▼';
+    toggleHubPanel('controls');
   } else if (e.code === 'KeyE' && !e.repeat && !flyMode && worldReady) {
     if (worldApi?.elevators && (worldApi.elevators.callNearest() || worldApi.elevators.expressRide())) {
       updateElevatorUi();
@@ -856,8 +888,10 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyF' && !e.repeat && !flyMode && worldReady && worldApi?.elevators) {
     if (worldApi.elevators.stepFloor(-1)) updateElevatorUi();
   } else if (e.code === 'KeyT') {
-    const hidden = perfPanel.classList.toggle('hidden');
-    btnPerf.classList.toggle('active', !hidden);
+    toggleHubPanel('telemetry');
+  } else if (e.code === 'Escape') {
+    if (!hubPanel.classList.contains('hidden')) toggleHubPanel(undefined, false);
+    if (!housesPanel.classList.contains('hidden')) toggleHousesPanel(false);
   }
 });
 
@@ -984,11 +1018,21 @@ btnDrag.addEventListener('click', () => {
   startModal.classList.add('hidden');
 });
 
-dockToggle.addEventListener('click', () => {
-  dockWrap.classList.toggle('collapsed');
-  dockToggle.textContent = dockWrap.classList.contains('collapsed')
-    ? 'Controles (B) ▲'
-    : 'Controles (B) ▼';
+btnHub.addEventListener('click', () => {
+  markActive();
+  toggleHubPanel();
+});
+
+hubCloseBtn.addEventListener('click', () => {
+  markActive();
+  toggleHubPanel(undefined, false);
+});
+
+hubTabButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    markActive();
+    setHubTab(btn.dataset.hubtab || 'controls');
+  });
 });
 
 btnHouses.addEventListener('click', () => {
@@ -1085,11 +1129,6 @@ btnLayerWater.addEventListener('click', () => {
   const next = !terrainApi.waterMesh.visible;
   terrainApi.waterMesh.visible = next;
   btnLayerWater.classList.toggle('active', next);
-});
-
-btnPerf.addEventListener('click', () => {
-  const hidden = perfPanel.classList.toggle('hidden');
-  btnPerf.classList.toggle('active', !hidden);
 });
 
 qualityButtons.forEach((btn) => {
@@ -1498,7 +1537,7 @@ function updateTelemetryUi(isIdleCooling = false) {
     hudFpsDot.classList.add('warn');
   }
 
-  if (!perfPanel.classList.contains('hidden')) {
+  if (!hubPanel.classList.contains('hidden') && activeHubTab === 'telemetry') {
     statFpsEl.textContent = `${fpsStr} / ${lowStr}`;
     statMsEl.textContent = `${s.avgMs.toFixed(1)} / ${s.worstMs.toFixed(0)}ms`;
     statStutterEl.textContent =

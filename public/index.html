@@ -95,28 +95,82 @@
       background: #ff5c6c;
       box-shadow: 0 0 8px rgba(255, 92, 108, 0.8);
     }
-    #btn-perf, #btn-houses {
+    #btn-hub, #btn-houses {
       padding: 3px 8px;
       font-size: 11px;
     }
-    #perf-panel {
+    #hub-panel {
       position: fixed;
       top: 14px;
       right: 186px;
-      width: 288px;
+      width: 344px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
       padding: 11px 12px;
-      background: rgba(11, 19, 30, 0.90);
-      border: 1px solid rgba(116, 152, 184, 0.40);
+      background: rgba(11, 19, 30, 0.92);
+      border: 1px solid rgba(116, 152, 184, 0.42);
       border-radius: 12px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.44);
       z-index: 12;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 9px;
       font-size: 12px;
     }
-    #perf-panel.hidden {
+    #hub-panel.hidden {
       display: none;
+    }
+    #hub-panel::-webkit-scrollbar {
+      width: 6px;
+    }
+    #hub-panel::-webkit-scrollbar-thumb {
+      background: rgba(116, 152, 184, 0.4);
+      border-radius: 999px;
+    }
+    .hub-head-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #hub-close {
+      padding: 2px 7px;
+      font-size: 11px;
+      line-height: 1.2;
+    }
+    .hub-tabs {
+      display: flex;
+      gap: 5px;
+    }
+    .hub-tabs .btn {
+      flex: 1;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .hub-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hub-section.hidden {
+      display: none;
+    }
+    .hub-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hub-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .hub-row .btn {
+      flex: 1 1 auto;
+      padding: 4px 7px;
+      font-size: 11px;
+      text-align: center;
     }
     .perf-head {
       display: flex;
@@ -490,70 +544,10 @@
       color: #8aa8c2;
       font-size: 12px;
     }
-    #dock-wrap {
-      position: fixed;
-      bottom: 14px;
-      left: 50%;
-      transform: translateX(-50%);
-      max-width: min(1060px, calc(100vw - 24px));
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      z-index: 10;
-      transition: transform 0.24s ease;
-    }
-    #dock-wrap.collapsed {
-      transform: translate(-50%, calc(100% - 26px));
-    }
-    #dock-toggle {
-      background: rgba(11, 19, 30, 0.92);
-      color: #d6e6f2;
-      border: 1px solid rgba(116, 152, 184, 0.4);
-      border-bottom: none;
-      border-radius: 8px 8px 0 0;
-      padding: 4px 14px;
-      font-size: 11px;
-      cursor: pointer;
-      letter-spacing: 0.3px;
-    }
-    #dock {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 10px 14px;
-      background: rgba(11, 19, 30, 0.90);
-      border: 1px solid rgba(116, 152, 184, 0.4);
-      border-radius: 12px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
-    }
-    .dock-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
     #poi-list {
-      gap: 5px;
-    }
-    .group {
       display: flex;
-      align-items: center;
       flex-wrap: wrap;
-      gap: 5px;
-      padding-right: 9px;
-      border-right: 1px solid rgba(135, 165, 190, 0.22);
-    }
-    .group:last-child {
-      padding-right: 0;
-      border-right: none;
-    }
-    .group-label {
-      font-size: 10px;
-      color: #8ab0cd;
-      text-transform: uppercase;
-      letter-spacing: 0.65px;
-      margin-right: 2px;
+      gap: 4px;
     }
     button.btn {
       background: #1a3045;
@@ -759,7 +753,7 @@
       transform: translateY(0);
     }
     @media (max-width: 1080px) {
-      #perf-panel { top: 62px; right: 184px; }
+      #hub-panel { top: 62px; right: 184px; width: 320px; max-height: calc(100vh - 76px); }
     }
     @media (max-width: 720px) {
       #hud-top { top: 10px; left: 10px; right: 10px; justify-content: space-between; gap: 6px; padding: 7px 10px; flex-wrap: wrap; }
@@ -770,7 +764,7 @@
       #elev-hud { top: 64px; left: 10px; width: calc(100vw - 150px); }
       #minimap-wrap { top: 64px; right: 10px; width: 128px; }
       .minimap-ring { width: 128px; height: 128px; }
-      #perf-panel { top: 202px; right: 10px; width: calc(100vw - 20px); max-width: 310px; }
+      #hub-panel { top: 202px; right: 10px; width: calc(100vw - 20px); max-width: 340px; max-height: calc(100vh - 216px); }
     }
   </style>
 </head>
@@ -785,7 +779,7 @@
     <span class="sep"></span>
     <span id="hud-fps"><span id="hud-fps-dot"></span><span id="hud-fps-text">-- FPS</span></span>
     <button id="btn-houses" class="btn" type="button">Casas (H)</button>
-    <button id="btn-perf" class="btn active" type="button">Telemetría (T)</button>
+    <button id="btn-hub" class="btn" type="button">Hub (B/T)</button>
   </div>
 
   <aside id="houses-panel" class="hidden" aria-label="Directorio de casas y edificios remodelados">
@@ -827,91 +821,106 @@
     <div id="minimap-tooltip"></div>
   </div>
 
-  <aside id="perf-panel" aria-label="Telemetría y optimización para laptop">
+  <aside id="hub-panel" class="hidden" aria-label="Hub de controles y telemetría">
     <div class="perf-head">
-      <span class="perf-title">Telemetría &amp; Laptop</span>
-      <span id="perf-thermal">Fresco</span>
-    </div>
-
-    <div class="perf-grid">
-      <div class="perf-stat"><span class="k">FPS / 1% Low</span><span class="v" id="stat-fps">-- / --</span></div>
-      <div class="perf-stat"><span class="k">Frame / Pico</span><span class="v" id="stat-ms">-- / --</span></div>
-      <div class="perf-stat"><span class="k">Tirones 10s</span><span class="v" id="stat-stutter">0</span></div>
-    </div>
-
-    <canvas id="perf-spark" width="264" height="46"></canvas>
-
-    <div class="perf-meta">
-      <div id="stat-draw">Calls -- · Tris --</div>
-      <div id="stat-res">Res -- · DPR -- · Cuello: --</div>
-      <div id="stat-gpu" class="perf-gpu">GPU: detectando...</div>
-    </div>
-
-    <div>
-      <div class="perf-section-label">Perfil de Laptop (Térmico)</div>
-      <div class="perf-row" id="quality-presets">
-        <button class="btn" data-preset="ultra" type="button">Ultra</button>
-        <button class="btn active" data-preset="balanced" type="button">Equilibrado</button>
-        <button class="btn" data-preset="eco" type="button">Laptop Eco</button>
-        <button class="btn" data-preset="cold" type="button">Modo Hielo</button>
+      <span class="perf-title">Hub · Controles &amp; Telemetría</span>
+      <div class="hub-head-right">
+        <span id="perf-thermal">Fresco</span>
+        <button id="hub-close" class="btn" type="button" title="Cerrar (B / T)">✕</button>
       </div>
     </div>
 
-    <div>
-      <div class="perf-section-label">Límite FPS (Baja calor y ventilador)</div>
-      <div class="perf-row" id="fps-caps">
-        <button class="btn" data-cap="0" type="button">Max</button>
-        <button class="btn active" data-cap="60" type="button">60</button>
-        <button class="btn" data-cap="45" type="button">45</button>
-        <button class="btn" data-cap="30" type="button">30</button>
-      </div>
+    <div class="hub-tabs">
+      <button class="btn active" data-hubtab="controls" type="button">Controles (B)</button>
+      <button class="btn" data-hubtab="telemetry" type="button">Telemetría (T)</button>
     </div>
 
-    <div class="perf-actions">
-      <button id="btn-auto-adapt" class="btn active" type="button">Auto-Laptop: ON</button>
-      <button id="btn-copy-report" class="btn" type="button">Copiar reporte</button>
-    </div>
-    <div id="perf-toast"></div>
-  </aside>
-
-  <div id="dock-wrap">
-    <button id="dock-toggle" type="button">Controles (B) ▼</button>
-    <div id="dock">
-      <div class="dock-row">
-        <div class="group">
-          <span class="group-label">Modo</span>
+    <div id="hub-tab-controls" class="hub-section">
+      <div class="hub-group">
+        <div class="perf-section-label">Modo</div>
+        <div class="hub-row">
           <button id="mode-walk" class="btn active" type="button">Caminar</button>
           <button id="mode-fly" class="btn" type="button">Vuelo (V)</button>
         </div>
-        <div class="group">
-          <span class="group-label">Luz</span>
+      </div>
+
+      <div class="hub-group">
+        <div class="perf-section-label">Luz</div>
+        <div class="hub-row">
           <button class="btn active" data-light="day" type="button">Día</button>
           <button class="btn" data-light="sunset" type="button">Atardecer</button>
           <button class="btn" data-light="dawn" type="button">Amanecer</button>
           <button class="btn" data-light="overcast" type="button">Nublado</button>
           <button class="btn" data-light="night" type="button">Noche</button>
         </div>
-        <div class="group">
-          <span class="group-label">Clima</span>
+      </div>
+
+      <div class="hub-group">
+        <div class="perf-section-label">Clima</div>
+        <div class="hub-row">
           <button class="btn active" data-weather="clear" type="button">Despejado</button>
           <button class="btn" data-weather="rain" type="button">Lluvia</button>
           <button class="btn" data-weather="snow" type="button">Nieve</button>
         </div>
-        <div class="group">
-          <span class="group-label">Capas</span>
+      </div>
+
+      <div class="hub-group">
+        <div class="perf-section-label">Capas</div>
+        <div class="hub-row">
           <button id="layer-struct" class="btn active" type="button">Edificios</button>
           <button id="layer-trees" class="btn active" type="button">Árboles</button>
           <button id="layer-water" class="btn active" type="button">Agua</button>
         </div>
       </div>
-      <div class="dock-row">
-        <div class="group">
-          <span class="group-label">Zonas</span>
-          <div id="poi-list" class="dock-row"></div>
-        </div>
+
+      <div class="hub-group">
+        <div class="perf-section-label">Zonas</div>
+        <div id="poi-list"></div>
       </div>
     </div>
-  </div>
+
+    <div id="hub-tab-telemetry" class="hub-section hidden">
+      <div class="perf-grid">
+        <div class="perf-stat"><span class="k">FPS / 1% Low</span><span class="v" id="stat-fps">-- / --</span></div>
+        <div class="perf-stat"><span class="k">Frame / Pico</span><span class="v" id="stat-ms">-- / --</span></div>
+        <div class="perf-stat"><span class="k">Tirones 10s</span><span class="v" id="stat-stutter">0</span></div>
+      </div>
+
+      <canvas id="perf-spark" width="316" height="46"></canvas>
+
+      <div class="perf-meta">
+        <div id="stat-draw">Calls -- · Tris --</div>
+        <div id="stat-res">Res -- · DPR -- · Cuello: --</div>
+        <div id="stat-gpu" class="perf-gpu">GPU: detectando...</div>
+      </div>
+
+      <div>
+        <div class="perf-section-label">Perfil de Laptop (Térmico)</div>
+        <div class="perf-row" id="quality-presets">
+          <button class="btn" data-preset="ultra" type="button">Ultra</button>
+          <button class="btn active" data-preset="balanced" type="button">Equilibrado</button>
+          <button class="btn" data-preset="eco" type="button">Laptop Eco</button>
+          <button class="btn" data-preset="cold" type="button">Modo Hielo</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="perf-section-label">Límite FPS (Baja calor y ventilador)</div>
+        <div class="perf-row" id="fps-caps">
+          <button class="btn" data-cap="0" type="button">Max</button>
+          <button class="btn active" data-cap="60" type="button">60</button>
+          <button class="btn" data-cap="45" type="button">45</button>
+          <button class="btn" data-cap="30" type="button">30</button>
+        </div>
+      </div>
+
+      <div class="perf-actions">
+        <button id="btn-auto-adapt" class="btn active" type="button">Auto-Laptop: ON</button>
+        <button id="btn-copy-report" class="btn" type="button">Copiar reporte</button>
+      </div>
+      <div id="perf-toast"></div>
+    </div>
+  </aside>
 
   <div id="start">
     <div class="card">
@@ -924,9 +933,8 @@
         <span><kbd>E / R / F</kbd> Ascensores</span>
         <span><kbd>V</kbd> Vuelo libre</span>
         <span><kbd>M</kbd> Mouse / Arrastrar</span>
-        <span><kbd>T</kbd> Telemetría</span>
         <span><kbd>H</kbd> Casas y edificios</span>
-        <span><kbd>B</kbd> Controles</span>
+        <span><kbd>B / T</kbd> Hub (Controles y Telemetría)</span>
       </div>
       <div class="progress-wrap">
         <div class="progress-track"><div id="load-bar-fill"></div></div>
